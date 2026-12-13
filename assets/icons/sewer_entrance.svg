@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke="#e8e8e8" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+  <title>下水道入口</title>
+  <defs>
+    <filter id="ropeGlow" filterUnits="userSpaceOnUse" x="14" y="12" width="16" height="38">
+      <feGaussianBlur stdDeviation="2.2" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <radialGradient id="shaft" cx="45%" cy="20%" r="88%">
+      <stop offset="0" stop-color="#26313d"/>
+      <stop offset="1" stop-color="#0c121a"/>
+    </radialGradient>
+    <linearGradient id="coverMetal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7d8791"/>
+      <stop offset="0.48" stop-color="#4e5863"/>
+      <stop offset="1" stop-color="#303842"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Open shaft. There is no ladder. -->
+  <ellipse cx="22" cy="42" rx="18.6" ry="13.2" fill="#29323d" stroke="#e8e8e8"/>
+  <ellipse cx="22" cy="42" rx="14.8" ry="10.3" fill="url(#shaft)" stroke="#6b7580" stroke-width="1.7"/>
+  <path d="M9 42.5c1.3 5.6 6.6 9.4 13 9.4s11.7-3.8 13-9.4" stroke="#111821" stroke-width="1.8"/>
+  <path d="M12 37.7c2.5-3.3 5.9-5.1 10-5.1s7.5 1.8 10 5.1" stroke="#55606d" stroke-width="1.5" opacity=".8"/>
+
+  <!-- A taut line trails from the rising jellyfish into the shaft. -->
+  <g filter="url(#ropeGlow)">
+    <path d="M22 18.5V43" stroke="#ffce76" stroke-width="3.5" opacity=".38"/>
+    <path d="M22 18.5V43" stroke="#fff7d1" stroke-width="1.8"/>
+  </g>
+
+  <path d="M17.2 13.3c-1.6 3 1.8 4.3.1 7.2M22 13.3c-1.3 2.7 0 3.6 0 5.2m4.5-5.2c2.2 3.1-1.8 4.8-.6 8" stroke="#ffe4a5" stroke-width="1.6"/>
+  <path d="M14.4 13.2a7.6 7.3 0 0 1 15.2 0q-1.7 2-4.2.5-3.1 2-6.6 0-2.4 1.4-4.4-.5Z" fill="#f8d48b" stroke="#fff2c8" stroke-width="1.5"/>
+  <path d="M17.8 10.9q.7-1.6 2.7-2.2" stroke="#fffbe9" stroke-width="1.2"/>
+
+  <g transform="translate(46.8 21) rotate(-12) scale(1.09 .94)">
+    <ellipse cy="1.5" rx="13.3" ry="11.7" fill="#343c45" stroke-width="1.8"/>
+    <ellipse rx="13.3" ry="11.7" fill="url(#coverMetal)" stroke-width="1.8"/>
+  </g>
+</svg>

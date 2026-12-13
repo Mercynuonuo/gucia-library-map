@@ -1,0 +1,35 @@
+/*!
+Copyright (c) 2026 Hyperlayer
+SPDX-License-Identifier: MulanPSL-1.0
+Gucia Library is licensed under the Mulan PSL v1.
+You can use this software according to the terms and conditions of the Mulan PSL v1.
+You may obtain a copy of Mulan PSL v1 at:
+    http://license.coscl.org.cn/MulanPSL
+THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+See the Mulan PSL v1 for more details.
+*/
+:root { --accent:var(--gold-500); --muted:var(--ink-muted); --ui-font:var(--font-sans); }
+.sidebar-header { flex-wrap:nowrap; align-items:stretch; justify-content:flex-start; border-bottom:0; }
+.sidebar-header-row .map-title { flex:0 1 auto; }
+.sidebar-header-row .lang-select { margin-right:0; }
+.category-avatar > .category-icon-img { margin:0; }
+.category-name { margin:0; text-align:start; }
+.item-card { font-family:var(--font-sans); }
+.category-list:not(.list-view) .item-card { display:block; }
+.category-list:not(.list-view) .item-card-icon img { width:60px; height:60px; }
+.route-menu { color:var(--ink-secondary); }
+.route-menu summary { font-family:inherit; }
+.route-panel select { color:var(--ink-primary); background-color:var(--bg-surface-2); }
+.route-panel label { color:var(--ink-secondary); }
+.route-guide { background:var(--bg-glass-strong); color:var(--ink-primary); border-color:var(--gold-border); border-radius:var(--r-md); box-shadow:var(--shadow-hud); }
+.route-guide button,.id-controls button { color:var(--ink-secondary); background:var(--bg-surface-2); border-color:var(--gold-border); }
+.route-guide-head button { background:transparent; }
+#routeCollect { color:var(--gold-400); background:var(--gold-soft); border-color:var(--gold-border-strong); }
+.route-beacon { background:var(--bg-surface); color:var(--gold-400); }
+.tour-hole:not([hidden]) { display:block; transition:none; }
+.tour-card { max-height:calc(100dvh - 20px); overflow:auto; }
+.detail-photo { padding:0; }
+@media (max-width:600px) {
+  .zoom-bar { top:auto; bottom:calc(42px + env(safe-area-inset-bottom,0px)); right:calc(12px + env(safe-area-inset-right,0px)); }
+  .tour-card { max-height:min(46dvh,calc(100dvh - 20px)); }
+}
