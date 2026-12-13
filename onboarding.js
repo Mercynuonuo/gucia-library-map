@@ -139,31 +139,49 @@ See the Mulan PSL v1 for more details.
     return b;
   }
 
-  function renderRail(rail) {
-    rail.innerHTML = '';
-    const channels = channelsFor(currentLang());
-    rail.hidden = !channels.length;
-    document.getElementById('btnOfficialChannels').hidden = !channels.length;
-    channels.forEach(c => rail.appendChild(channelButton(c)));
+  const RAIL_KEY = 'sp_channels_collapsed';
+
+  function setRailCollapsed(rail, collapsed) {
+    const toggle = rail.querySelector('.chan-toggle');
+    const links = rail.querySelector('.chan-links');
+    if (links.hidden !== collapsed) store.set(RAIL_KEY, collapsed ? '1' : '0');
+    links.hidden = collapsed;
+    rail.classList.toggle('is-collapsed', collapsed);
+    if (collapsed) rail.classList.remove('pulse');
+    toggle.setAttribute('aria-expanded', String(!collapsed));
+    toggle.title = T(collapsed ? 'ui.expandChannels' : 'ui.collapseChannels');
+    toggle.setAttribute('aria-label', toggle.title);
   }
 
   function mountRail() {
-    let rail = document.querySelector('.chan-rail');
-    if (!rail) {
-      rail = el('div', 'chan-rail');
-      document.body.appendChild(rail);
+    if (document.querySelector('.chan-rail')) return;
+    const rail = el('div', 'chan-rail');
+    const toggle = el('button', 'chan-toggle',
+      '<svg class="ui-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>');
+    const links = el('div', 'chan-links');
+    links.id = 'officialChannelLinks';
+    links.hidden = store.get(RAIL_KEY) === '1';
+    toggle.type = 'button';
+    toggle.setAttribute('aria-controls', links.id);
+    toggle.addEventListener('click', () => setRailCollapsed(rail, !links.hidden));
+    rail.append(toggle, links);
+    document.body.appendChild(rail);
+
+    function renderRail() {
+      const channels = channelsFor(currentLang());
+      rail.hidden = !channels.length;
+      document.getElementById('btnOfficialChannels').hidden = !channels.length;
+      links.replaceChildren(...channels.map(channelButton));
+      setRailCollapsed(rail, links.hidden);
     }
-    renderRail(rail);
-    if (!rail.dataset.langBound) {
-      rail.dataset.langBound = '1';
-      document.addEventListener('sp:langchange', () => renderRail(rail));
-    }
-    return rail;
+    renderRail();
+    document.addEventListener('sp:langchange', renderRail);
   }
 
   function pulseRail() {
     const rail = document.querySelector('.chan-rail');
     if (!rail) return;
+    setRailCollapsed(rail, false);
     rail.classList.remove('pulse');
     void rail.offsetWidth;
     rail.classList.add('pulse');
