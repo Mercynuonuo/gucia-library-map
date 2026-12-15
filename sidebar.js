@@ -38,9 +38,12 @@ function renderCategories() {
   const esc = SilverMap.escapeHTML;
   const container = categoryList;
   if (!container) return;
+  const previous = container.querySelector('.rumor-index');
+  const openSections = new Set(Array.from(previous?.querySelectorAll('details[open]') || [],el=>el.dataset.region));
+  const listOpen = previous?.open;
   container.innerHTML = '';
 
-
+   
   const elapsed = document.timeline?.currentTime ?? performance.now();
   function progressFill(pct, offsetMs) {
     if (!pct) return '<span style="width:0%"></span>';
@@ -155,6 +158,28 @@ function renderCategories() {
         grid.appendChild(card);
       });
       div.appendChild(grid);
+      const rumors = markersData.filter(m=>m.itemId==='explore_rumor'&&m.categoryId===cat.id);
+      if (rumors.length) {
+        const index = document.createElement('details');
+        index.className='rumor-index';
+        index.open=!!listOpen;
+        index.innerHTML=`<summary>${esc(T('ui.rumorList'))} · ${rumors.filter(m=>m.collected).length}/${rumors.length}</summary>`;
+        for (const region of new Set(rumors.map(regionOf))) {
+          const rows=rumors.filter(m=>regionOf(m)===region);
+          const section=document.createElement('details');
+          section.dataset.region=region;
+          section.open=openSections.has(region);
+          section.innerHTML=`<summary>${esc(LRegion(region))} · ${rows.filter(m=>m.collected).length}/${rows.length}</summary>`+
+            rows.filter(m=>!hideCollected||!m.collected).map(m=>
+              `<button type="button" data-rm="${m.id}"><small>${m.collected?'✓ ':''}${m.id}</small>${esc(LMark(m))}</button>`).join('');
+          index.append(section);
+        }
+        index.addEventListener('click',e=>{
+          const btn=e.target.closest('[data-rm]');
+          if (btn) visitMarker(markerRecords.get(btn.dataset.rm).data);
+        });
+        div.append(index);
+      }
     }
 
     container.appendChild(div);
@@ -170,6 +195,31 @@ function findItemOfMarker(data) {
   return rec ? rec.item : null;
 }
 
+function visitMarker(data) {
+  if (!availableOnMap(data)) return;
+  closeDetailPanel();
+  const item=findItemOfMarker(data);
+  if (!item) return;
+  if (!item.visible) {
+    item.visible=true;
+    saveItemVisibility();
+    renderCategories();
+    renderMarkers();
+    syncQuickActions();
+  }
+  if (isCompactLayout() && !sidebar.classList.contains('collapsed')) toggleSidebar();
+  if (data.indoor && window.IndoorMap) {
+    IndoorMap.open(data.indoor.s,data.indoor.f);
+    setTimeout(()=>{
+      if (IndoorMap.current()?.floorId===data.indoor.f && markerRecords.has(data.id)) openDetailPanel(data,item);
+    },420);
+    return;
+  }
+  if (indoorOpen) IndoorMap.close();
+  if (!data.range) map.flyTo(data.pos, 0, {duration:0.8});
+  openDetailPanel(data,item);
+}
+
 function bindSearch() {
   const esc = SilverMap.escapeHTML;
   searchInput.addEventListener('input', () => {
@@ -179,10 +229,14 @@ function bindSearch() {
       searchResults.innerHTML = '';
       return;
     }
-    let searchable = markersData;
-
+    const searchable = markersData;
     const exact = searchable.find(m => m.id.toLowerCase() === q);
-    const matches = searchable.filter(m => m !== exact && [m.id, m.name, LMark(m), regionOf(m), LRegion(regionOf(m))].some(v => String(v).toLowerCase().includes(q))).slice(0, exact ? 49 : 50);
+    const matches = searchable.filter(m => {
+      if (m===exact) return false;
+      const fields=[m.id,m.name,LMark(m),regionOf(m),LRegion(regionOf(m))];
+      if (m.itemId==='explore_rumor') fields.push(T('item.explore_rumor'),T('rumor.'+m.id), ...m.rewards.map(r=>LReward(r.name)));
+      return fields.some(v=>String(v).toLowerCase().includes(q));
+    }).slice(0,exact?49:50);
     if (exact) matches.unshift(exact);
     searchResults.innerHTML = matches.length
       ? matches.map(m => {
@@ -202,15 +256,7 @@ function bindSearch() {
         if (!data) return;
         searchInput.value = '';
         searchResults.classList.remove('active');
-        closeDetailPanel();
-         
-        if (data.indoor && window.IndoorMap) {
-          IndoorMap.open(data.indoor.s, data.indoor.f);
-          setTimeout(() => openDetailPanel(data, findItemOfMarker(data)), 420);
-          return;
-        }
-        map.flyTo(data.pos, 0, { duration: 0.8 });
-        openDetailPanel(data, findItemOfMarker(data));
+        visitMarker(data);
       });
     });
   });

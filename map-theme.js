@@ -157,6 +157,8 @@ function showHoverCard(data, item, marker) {
       `<div class="hc-top"><span class="hc-id">${esc(data.id)}</span>${doneBadge}${pwdBadge}</div>` +
       `<div class="hc-title">${esc(LMark(data))}</div>` +
       `<div class="hc-sub">${esc(LItem(item))} · ${esc(LRegion(regionOf(data)))}</div>` +
+      (data.range || data.provisional || data.photoSoon ?
+        `<div class="hc-sub">${esc(T(data.range?'ui.rumorRange':data.provisional?'ui.checkPoint':'ui.photoSoon'))}</div>` : '') +
     `</div>`;
 
   hoverCardEl.classList.add('show');
@@ -264,7 +266,7 @@ function updateGlobalProgress() {
     ? '100%'
     : (pct > 0 && pct < 10 ? pct.toFixed(1) + '%' : Math.round(pct) + '%');
 
-  if (labelEl) labelEl.textContent = uiExtra('progress');
+  if (labelEl) labelEl.textContent = provisionalView ? T('ui.provisionalLabel') : uiExtra('progress');
   countEl.textContent = `${collected} / ${total}`;
   if (pctEl) pctEl.textContent = pctText;
   fillEl.style.width = `${pct.toFixed(2)}%`;

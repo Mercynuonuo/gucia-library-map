@@ -12,18 +12,43 @@ See the Mulan PSL v1 for more details.
 window.SilverMap = (() => {
   function safeStorage(name) {
     const memory = new Map();
-    let available = true;
+     
+    const volatileKeys = new Set();
     return {
       get(key, fallback = null) {
-        if (available) try { return window[name].getItem(key) ?? fallback; } catch { available = false; }
+        if (!volatileKeys.has(key)) try {
+          const value = window[name].getItem(key);
+          if (value == null) memory.delete(key); else memory.set(key,value);
+          return value ?? fallback;
+        } catch {}
         return memory.get(key) ?? fallback;
       },
       set(key, value) {
         memory.set(key, String(value));
-        if (available) try { window[name].setItem(key, value); return true; } catch { available = false; }
-        return false;
+        try {
+          window[name].setItem(key, value);
+          volatileKeys.delete(key);
+          return true;
+        } catch {
+          volatileKeys.add(key);
+          return false;
+        }
       },
-      remove(key) { memory.delete(key); if (available) try { window[name].removeItem(key); } catch { available = false; } }
+      remove(key) {
+        memory.delete(key);
+        try { window[name].removeItem(key); volatileKeys.delete(key); }
+        catch { volatileKeys.add(key); }
+      },
+      canWrite() {
+        const key='sp_storage_check_'+Date.now();
+        try {
+          const store=window[name];
+          store.setItem(key,'1');
+          const saved=store.getItem(key)==='1';
+          store.removeItem(key);
+          return saved;
+        } catch { return false; }
+      }
     };
   }
   let playing;
@@ -53,7 +78,7 @@ window.SilverMap = (() => {
           resolve();
         }, 320);
       };
-
+       
       const timeout = location.protocol === 'file:' ? 5000 : 10000;
       timer = setTimeout(finish, timeout);
       video.ontimeupdate = () => {
@@ -67,7 +92,7 @@ window.SilverMap = (() => {
       document.body.append(layer); layer.getBoundingClientRect(); layer.classList.add('show'); skip.focus();
       video.muted = true;
       video.src = src;
-
+       
       try { video.play()?.catch(finish); } catch { finish(); }
     });
     return playing;

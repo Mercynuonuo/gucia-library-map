@@ -79,7 +79,7 @@ See the Mulan PSL v1 for more details.
   }, true);
 })();
 
-
+ 
 (() => {
   const toggle = document.getElementById('musicSwitch');
   const music = document.getElementById('mapMusic');
@@ -106,7 +106,7 @@ See the Mulan PSL v1 for more details.
     music.play().catch(error => {
       if (error.name === 'AbortError' || !ready || document.hidden || !toggle.checked) return;
       if (error.name !== 'NotAllowedError') return failed();
-
+       
       document.addEventListener('click', sync, true);
       document.addEventListener('keydown', sync, true);
     });
@@ -250,6 +250,7 @@ function clearExitingSymbols() {
 }
 map.on('zoomstart', clearExitingSymbols);
 document.addEventListener('sp:indoormode', clearExitingSymbols);
+document.addEventListener('sp:mapview',clearExitingSymbols);
 
 function renderFilterMarkers() {
   if (indoorOpen || matchMedia('(prefers-reduced-motion: reduce)').matches) {

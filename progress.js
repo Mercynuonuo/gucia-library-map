@@ -8,6 +8,151 @@ You may obtain a copy of Mulan PSL v1 at:
 THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
 See the Mulan PSL v1 for more details.
 */
+ 
+function progressMarkers() {
+  return markerArchive;
+}
+
+const HISTORY_KEY = 'sp_progress_history_region_v1';
+const VERSION_KEY = 'sp_progress_version_region_v1';
+const REMINDER_KEY = 'sp_backup_reminder_at';
+const REMINDER_PERIOD = 7 * 24 * 60 * 60 * 1000;
+const saveVersion = String(window.APP_VERSION || '').split(' · ')[0];
+const originalNotes = new Map();
+let noticeKind = '', saveUiReady = false, storageWarning = false;
+
+function writeSave(key, value) {
+  const ok = storage.set(key,value);
+  if (!ok) warnStorage();
+  return ok;
+}
+function warnStorage() {
+  if (storageWarning) return;
+  storageWarning = true;
+  byId('saveWarning').hidden = false;
+  if (saveUiReady) showSaveNotice('unavailable');
+}
+function showSaveNotice(kind) {
+  noticeKind = kind;
+  byId('saveNotice').hidden = !kind;
+  if (!kind) return;
+  firstHint.classList.remove('show');
+  byId('saveNoticeText').textContent = T('save.'+kind);
+  byId('saveNoticeAction').textContent = T(kind==='offline'?'ui.importProgress':'ui.exportProgress');
+}
+function backupDue() {
+  const last = Number(storage.get(REMINDER_KEY));
+  return byId('backupReminders').checked && last>0 && Date.now()-last>=REMINDER_PERIOD &&
+    progressMarkers().some(m=>m.collected);
+}
+function remindLater() {
+  storage.set(REMINDER_KEY,String(Date.now()));
+  showSaveNotice('');
+}
+function readSnapshots() {
+  try {
+    const rows = JSON.parse(storage.get(HISTORY_KEY,'[]'));
+    if (Array.isArray(rows)) return rows.filter(r=>r && Number.isFinite(r.time) &&
+      ['upgrade','import','reset','restore'].includes(r.reason) && Array.isArray(r.ids) &&
+      r.notes && typeof r.notes==='object' && !Array.isArray(r.notes));
+  } catch {}
+  return [];
+}
+function snapshot(reason, ids = collectedIds(), notes = editedNotes(), version = saveVersion) {
+  const history = readSnapshots();
+  const row = {reason, time:Date.now(), version, ids, notes};
+   
+  const rows = [row,...history];
+  const update = rows.find(r=>r.reason==='upgrade');
+  const kept = rows.slice(0,5);
+  if (update && !kept.includes(update)) kept[4]=update;
+  const ok = writeSave(HISTORY_KEY,JSON.stringify(kept));
+  renderHistory();
+  return ok;
+}
+function renderHistory() {
+  const rows = readSnapshots();
+  byId('historyCount').textContent = `(${rows.length})`;
+  const list = byId('historyRows');
+  list.replaceChildren();
+  if (!rows.length) list.textContent = T('save.empty');
+  for (const row of rows) {
+    const entry = document.createElement('div');
+    const label = document.createElement('span');
+    const date = new Date(row.time).toLocaleString(LANGCUR(),{
+      year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'
+    });
+    const version = /^v[\d.]+$/.test(row.version) ? ' · '+row.version : '';
+    label.textContent = T('save.'+row.reason)+version;
+    const sub = document.createElement('small');
+    sub.textContent = date+' · '+T('save.count',{n:row.ids.length});
+    label.append(sub);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = T('save.recover');
+    button.onclick = ()=>restoreSnapshot(row);
+    entry.append(label,button);
+    list.append(entry);
+  }
+}
+function collectedIds() {
+  return progressMarkers().filter(m=>m.collected).map(m=>m.id);
+}
+function editedNotes() {
+  const notes = {};
+  for (const m of progressMarkers()) {
+    if ((m.note||'')!==originalNotes.get(m.id)) notes[m.id]=m.note||'';
+  }
+  return notes;
+}
+function initSaveProtection() {
+  for (const m of progressMarkers()) originalNotes.set(m.id,m.note||'');
+  const previous = storage.get(VERSION_KEY);
+  const raw = storage.get(STORAGE_KEY_PROGRESS);
+  const rawNotes = storage.get(STORAGE_KEY_NOTES);
+  if (!storage.canWrite()) warnStorage();
+  let canStamp = true;
+  if (previous!==saveVersion && (raw || rawNotes)) {
+    try {
+      const state = JSON.parse(raw||'[]');
+      const notes = JSON.parse(rawNotes||'{}');
+      if (!state || typeof state!=='object' || !notes || typeof notes!=='object' || Array.isArray(notes)) throw Error();
+      const ids = Array.isArray(state) ? state : Object.keys(state).filter(k=>state[k]===true);
+      if (ids.length || Object.keys(notes).length) canStamp=snapshot('upgrade',ids,notes,previous || '');
+    } catch { canStamp=false; warnStorage(); }
+  }
+  if (previous!==saveVersion && canStamp) writeSave(VERSION_KEY,saveVersion);
+  const reminders=byId('backupReminders');
+  reminders.checked=storage.get('sp_backup_reminders')!=='0';
+  reminders.onchange=()=>{
+    storage.set('sp_backup_reminders',reminders.checked?'1':'0');
+    if (noticeKind==='remind') showSaveNotice('');
+    if (reminders.checked) storage.set(REMINDER_KEY,String(Date.now()));
+  };
+  if (raw && !storage.get(REMINDER_KEY)) storage.set(REMINDER_KEY,String(Date.now()));
+  byId('saveNoticeClose').onclick=()=>{
+    const startTips=noticeKind==='offline';
+    if (noticeKind==='remind') remindLater();
+    else showSaveNotice('');
+    if (startTips) showFirstHintOnce();
+  };
+  byId('saveNoticeAction').onclick=()=>{
+    if (noticeKind==='offline') { showSaveNotice(''); importFileInput.click(); }
+    else exportProgress();
+  };
+  byId('saveHistory').addEventListener('toggle',renderHistory);
+  document.addEventListener('sp:langchange',()=>{ renderHistory(); showSaveNotice(noticeKind); });
+  document.addEventListener('sp:introready',()=>{
+    saveUiReady=true;
+    if (storageWarning) showSaveNotice('unavailable');
+    else if (location.protocol==='file:' && !raw && !rawNotes && !storage.get('sp_offline_import_seen')) {
+      storage.set('sp_offline_import_seen','1');
+      showSaveNotice('offline');
+    } else if (backupDue()) showSaveNotice('remind');
+  },{once:true});
+  renderHistory();
+}
+
 function loadProgress() {
   try {
     const saved = storage.get(STORAGE_KEY_PROGRESS);
@@ -15,10 +160,10 @@ function loadProgress() {
     const progress = JSON.parse(saved);  
     if (Array.isArray(progress)) {
       const ids = new Set(progress);
-      markersData.forEach(m => { m.collected = ids.has(m.id); });
+      progressMarkers().forEach(m => { m.collected = ids.has(m.id); });
       return;
     }
-    markersData.forEach(m => {
+    progressMarkers().forEach(m => {
       if (progress[m.id] !== undefined) {
         m.collected = progress[m.id];
       }
@@ -27,29 +172,35 @@ function loadProgress() {
 }
 
 function saveProgress() {
-  storage.set(STORAGE_KEY_PROGRESS, JSON.stringify(markersData.filter(m => m.collected).map(m => m.id)));
+  const ok=writeSave(STORAGE_KEY_PROGRESS, JSON.stringify(collectedIds()));
+  if (!storage.get(REMINDER_KEY)) storage.set(REMINDER_KEY,String(Date.now()));
+  if (!storageWarning && saveUiReady && backupDue() && !noticeKind) showSaveNotice('remind');
   document.dispatchEvent(new Event('sp:progresschange'));
+  return ok;
 }
 
 function exportProgress() {
   const progress = { __idScheme: POINT_ID_SCHEME };
-  markersData.forEach(m => progress[m.id] = m.collected);
+  progressMarkers().forEach(m => progress[m.id] = m.collected);
    
   const notes = {};
-  markersData.forEach(m => { if (m.note) notes[m.id] = m.note; });
+  progressMarkers().forEach(m => { if (m.note) notes[m.id] = m.note; });
   if (Object.keys(notes).length) progress.__notes = notes;
   const blob = new Blob([JSON.stringify(progress, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'silver_palace_progress.json';
+  a.download = 'silver_palace_progress_'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.json';
   a.click();
-  URL.revokeObjectURL(url);
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  remindLater();
 }
 
 function resetProgress() {
   if (!confirm(T('ui.confirmReset'))) return;
-  markersData.forEach(m => m.collected = false);
+  if (!snapshot('reset') && !confirm(T('save.noBackup'))) return;
+  progressMarkers().forEach(m => m.collected = false);
+  if (noticeKind==='remind') showSaveNotice('');
   saveProgress();
   renderMarkers();
   renderCategories();
@@ -63,7 +214,7 @@ function resetProgress() {
 function loadNotes() {
   try {
     const saved = JSON.parse(storage.get(STORAGE_KEY_NOTES, '{}'));
-    markersData.forEach(m => {
+    progressMarkers().forEach(m => {
       if (typeof saved[m.id] === 'string') m.note = saved[m.id];
     });
   } catch (e) {}
@@ -72,12 +223,19 @@ function loadNotes() {
 function validateProgressFile(saved) {
   const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
   if (!object(saved) || saved.__idScheme !== POINT_ID_SCHEME) throw Error('incompatible point numbering');
-  const ids = new Set(markersData.map(m => m.id));
+  const ids = new Set(progressMarkers().map(m => m.id));
+  const skipped = new Set();
+  function known(id) {
+    if (ids.has(id)) return true;
+    if (!/^[A-Z]+\d{4}$/.test(id) || id.endsWith('0000')) throw Error('invalid point ID');
+    skipped.add(id);
+    return false;
+  }
   const progress = {};
   for (const [id, value] of Object.entries(saved)) {
     if (id === '__idScheme' || id === '__notes') continue;
-    if (!ids.has(id) || typeof value !== 'boolean') throw Error('invalid point progress');
-    progress[id] = value;
+    if (typeof value !== 'boolean') throw Error('invalid point progress');
+    if (known(id)) progress[id] = value;
   }
   if (!Object.keys(progress).length) throw Error('empty point progress');
   let notes = null;
@@ -85,9 +243,57 @@ function validateProgressFile(saved) {
     if (!object(saved.__notes)) throw Error('invalid notes');
     notes = {};
     for (const [id, value] of Object.entries(saved.__notes)) {
-      if (!ids.has(id) || typeof value !== 'string') throw Error('invalid point note');
-      notes[id] = value;
+      if (typeof value !== 'string') throw Error('invalid point note');
+      if (known(id)) notes[id] = value;
     }
   }
-  return {progress, notes};
+  return {progress, notes, skipped:skipped.size};
+}
+
+function applySavedState(state,reason) {
+  if (!snapshot(reason) && !confirm(T('save.noBackup'))) return;
+  for (const m of progressMarkers()) {
+    if (Object.prototype.hasOwnProperty.call(state.progress,m.id)) m.collected=state.progress[m.id];
+    if (reason==='restore') m.note=originalNotes.get(m.id);
+    if (state.notes && Object.prototype.hasOwnProperty.call(state.notes,m.id)) m.note=state.notes[m.id];
+  }
+  const notesSaved=writeSave(STORAGE_KEY_NOTES,JSON.stringify(editedNotes()));
+  const progressSaved=saveProgress();
+  renderMarkers();
+  renderCategories();
+  if (!notesSaved || !progressSaved) {
+    alert(T('save.unavailable'));
+    return;
+  }
+  remindLater();
+  const result=T(reason==='restore'?'save.restored':'ui.alertImportOk');
+  alert(result+(state.skipped?'\n'+T('save.skipped',{n:state.skipped}):''));
+}
+
+function restoreSnapshot(row) {
+  const file=Object.create(null);
+  file.__idScheme=POINT_ID_SCHEME;
+  file.__notes=row.notes;
+  for (const m of progressMarkers()) file[m.id]=false;
+  for (const id of row.ids) {
+    if (typeof id!=='string' || !/^[A-Z]+\d{4}$/.test(id)) return alert(T('ui.alertImportBad'));
+    file[id]=true;
+  }
+  let state;
+  try { state=validateProgressFile(file); }
+  catch { return alert(T('ui.alertImportBad')); }
+  if (row.ids.length && !Object.values(state.progress).some(Boolean)) return alert(T('ui.alertImportBad'));
+  if (confirm(T('save.confirmRestore',{n:row.ids.length}))) applySavedState(state,'restore');
+}
+
+function importProgress(file) {
+  const reader=new FileReader();
+  reader.onerror=()=>alert(T('ui.alertImportBad'));
+  reader.onload=()=>{
+    let state;
+    try { state=validateProgressFile(JSON.parse(reader.result.replace(/^\uFEFF/,''))); }
+    catch { return alert(T('ui.alertImportBad')); }
+    applySavedState(state,'import');
+  };
+  reader.readAsText(file);
 }

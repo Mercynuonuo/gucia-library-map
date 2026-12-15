@@ -132,6 +132,12 @@ See the Mulan PSL v1 for more details.
     clearGuideLayers();
     guide.hidden = true;
   }
+  function syncMapView() {
+    if (provisionalView) { stop(); menu.open = false; }
+
+  }
+  document.addEventListener('sp:mapview',syncMapView);
+  syncMapView();
   function showDetail() {
     if (!current) return;
     const rec = record(current[0]);
@@ -192,6 +198,7 @@ See the Mulan PSL v1 for more details.
     const selected = catalog[mode]?.[regionSelect.value]?.find(r => r.pin===select.value);
     if (!selected) return;
     if (indoorOpen) IndoorMap.close();
+    if (provisionalView) setProvisionalView(false);
     route = selected;
     activeMode = mode;
     activeRegion = regionSelect.value;

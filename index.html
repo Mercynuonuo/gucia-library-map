@@ -126,7 +126,7 @@ See the Mulan PSL v1 for more details.
       <div class="category-list" id="categoryList"></div>
     </aside>
 
-
+    
     <button class="sidebar-expand-btn" id="sidebarExpandBtn" data-i18n-title="ui.sidebarExpand" title="展开侧边栏" aria-label="展开侧边栏">
       <svg class="ui-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <rect x="3" y="4" width="18" height="16" rx="2"/>
@@ -168,6 +168,10 @@ See the Mulan PSL v1 for more details.
       </section>
       
       <div class="region-dd">
+        <button type="button" id="exitProvisional" hidden>
+          <span data-i18n="ui.provisionalLabel">待确认</span>
+          <span data-i18n="ui.backToMap">返回主地图</span><span aria-hidden="true">×</span>
+        </button>
         <button class="hud-pill region-dd-btn" id="regionDdBtn" data-i18n-title="ui.regionFilterTitle" title="区域显示过滤"><img class="region-dd-face" src="./assets/icons/icon_character_head_1016.png" alt=""><span data-i18n="ui.allRegions">全部区域</span><span class="region-dd-arrow" aria-hidden="true"><svg class="ui-ic ui-ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></button>
         <span class="hud-pill region-dd-badge" id="regionVisibleBadge"><i class="dot"></i><b id="regionVisibleCount">0</b><span class="badge-label" data-i18n="ui.visibleCount">&nbsp;可见点位</span></span>
         <details class="route-menu" id="routeMenu">
@@ -301,7 +305,7 @@ See the Mulan PSL v1 for more details.
       </div>
 
       
-      <footer class="site-credit" data-i18n="ui.creditShort" data-i18n-title="ui.credit">白银之城 · 全收集地图 · 非官方玩家自制 · 数据由玩家实测整理，转载请注明出处</footer>
+      <footer class="site-credit" data-i18n="ui.creditShort" data-i18n-title="ui.credit">白银之城 · 全收集地图 · 非官方玩家自制 · 转载请注明出处</footer>
     </main>
   </div>
 
@@ -357,6 +361,11 @@ See the Mulan PSL v1 for more details.
       </div>
       <h4 data-i18n="ui.mapDisplay"></h4>
       <div class="setting-item">
+        <span><label class="setting-label" for="showProvisional" data-i18n="ui.showProvisional"></label>
+          <small class="setting-desc" id="provisionalHint" data-i18n="ui.showProvisionalTip"></small></span>
+        <label class="switch"><input type="checkbox" id="showProvisional" aria-describedby="provisionalHint"><span class="slider"></span></label>
+      </div>
+      <div class="setting-item">
         <span class="setting-label" data-i18n="ui.showRegions">显示区域区块划分</span>
         <label class="switch">
           <input type="checkbox" id="showRegionsSwitch" checked>  
@@ -388,22 +397,37 @@ See the Mulan PSL v1 for more details.
       <div class="setting-divider"></div>
       <div class="settings-section">
         <h4 data-i18n="ui.progressMgmt">进度管理</h4>
+        <p id="saveWarning" role="alert" data-i18n="save.unavailable" hidden></p>
         <button class="btn-export" id="btnExportProgress" data-i18n="ui.exportProgress">💾 导出进度</button>
         <button class="btn-import" id="btnImportProgress" data-i18n="ui.importProgress">📂 导入进度</button>
         <input type="file" id="importFileInput" accept=".json" style="display:none">
+        <details class="save-history" id="saveHistory">
+          <summary><span data-i18n="save.history"></span> <span id="historyCount"></span></summary>
+          <p data-i18n="save.historyHint"></p>
+          <div id="historyRows"></div>
+        </details>
+        <div class="setting-item">
+          <label for="backupReminders" class="setting-label" data-i18n="save.reminders"></label>
+          <label class="switch"><input type="checkbox" id="backupReminders" checked><span class="slider"></span></label>
+        </div>
         <button class="btn-reset danger" id="btnResetProgress" data-i18n="ui.resetProgress">🗑️ 重置进度</button>
       </div>
       
     </div>
   </div>
 
+  <aside id="saveNotice" role="status" hidden>
+    <span id="saveNoticeText"></span>
+    <button type="button" id="saveNoticeAction"></button>
+    <button type="button" id="saveNoticeClose" data-i18n-title="ui.closePanel">×</button>
+  </aside>
   <script src="./assets/vendor/leaflet/leaflet.js"></script>
   <script src="./i18n-data.js"></script>
   <script src="./app-utils.js"></script>
   <script src="./i18n.js"></script>
   <script src="./data.js"></script>
   <script src="./indoor-data.js"></script>
-  <script>window.APP_VERSION = 'v1.0.0 · 2026-12-14';</script>
+  <script>window.APP_VERSION = 'v1.0.1 · 2026-12-15';</script>
   <script src="./onboarding.js"></script>
   <script src="./map-theme.js"></script>
   <script src="./detail.js"></script>

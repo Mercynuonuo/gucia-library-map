@@ -85,6 +85,7 @@ See the Mulan PSL v1 for more details.
   function apply() {
     world.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + scale + ')';
     world.style.setProperty('--bp-inv', String(1 / scale));
+    world.style.setProperty('--bp-symbol',String(Math.max(.68,Math.min(1,.55+scale*.65))));
   }
 
   function fit() {
@@ -182,7 +183,7 @@ See the Mulan PSL v1 for more details.
     let shown = 0;
     all.forEach(m => {
       const item = findItemOfMarker(m);
-      if (!item) return;
+      if (!item || !availableOnMap(m)) return;
       if (item.visible === false) return;           
       if (hideCollected && m.collected) return;
 
@@ -192,6 +193,10 @@ See the Mulan PSL v1 for more details.
       btn.style.left = m.indoor.x + 'px';
       btn.style.top = m.indoor.y + 'px';
       btn.title = LMark(m);
+      btn.dataset.point = m.id;
+      btn.setAttribute('aria-label',btn.title);
+      btn.style.setProperty('--indoor-icon', (item.markerSize || 40)+'px');
+      btn.classList.toggle('is-selected',m.id===selectedId);
       if (item.icon && (item.icon.startsWith('./') || item.icon.startsWith('http'))) {
         const image = new Image();
         image.alt = ''; image.src = item.icon;
@@ -213,6 +218,9 @@ See the Mulan PSL v1 for more details.
   }
 
   function refresh() { if (cur) renderPins(); }
+  document.addEventListener('sp:selectionchange',()=>{
+    if (cur) pinsEl.querySelectorAll('.id-pin').forEach(el=>el.classList.toggle('is-selected',el.dataset.point===selectedId));
+  });
   document.addEventListener('sp:progresschange', renderFloors);
 
    

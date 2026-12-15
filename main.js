@@ -123,6 +123,23 @@ const STORAGE_KEY_ITEM_VIS       = 'game_map_item_visibility';
 const STORAGE_KEY_REGION_VIS     = 'game_map_region_visibility';
 const STORAGE_KEY_FIRST_HINT     = 'game_map_first_hint_seen';
 const STORAGE_KEY_NOTES          = 'game_map_notes_region_v1';    
+ 
+const markerArchive = markersData.slice();
+const baseCategories = categories.slice();
+const provisionalItems = new Set(markerArchive.filter(m=>m.provisional).map(m=>m.itemId));
+const provisionalCategories = baseCategories.map(cat=>({
+  ...cat, expanded:true, items:cat.items.filter(i=>provisionalItems.has(i.id)).map(i=>({...i}))
+})).filter(cat=>cat.items.length);
+let provisionalView = false;
+function selectMapView() {
+  document.dispatchEvent(new Event('sp:mapview'));
+  let viewCategories = provisionalView ? provisionalCategories : baseCategories;
+  categories.splice(0, categories.length, ...viewCategories);
+  markersData.splice(0, markersData.length, ...markerArchive.filter(availableOnMap));
+  showProvisional.checked = provisionalView;
+  byId('exitProvisional').hidden = !provisionalView;
+}
+
 const { storage, copyToClipboard } = SilverMap;
 
 
@@ -202,6 +219,54 @@ const PLACEHOLDER_IMAGE = '🐖';
 const markerGroups = {};               
 const markerRecords = new Map();       
 
+const showProvisional = byId('showProvisional');
+function availableOnMap(m) {
+  return !!m.provisional === provisionalView;
+}
+function setProvisionalView(enabled) {
+  provisionalView = enabled;
+  refreshMapView();
+}
+showProvisional.addEventListener('change',()=>setProvisionalView(showProvisional.checked));
+byId('exitProvisional').addEventListener('click',()=>setProvisionalView(false));
+
+ 
+const rumorGroups = new Map();
+let activeRange = null;
+function rumorSiblings(m) {
+  return m.range ? rumorGroups.get(m.range.join(',')) || [] : [];
+}
+function rangeLead(m) {
+  return rumorSiblings(m).find(p=>!p.collected) || rumorSiblings(m)[0];
+}
+function clearRange() {
+  if (activeRange) activeRange.layer.remove();
+  map.getContainer().querySelector('.range-focus')?.classList.remove('range-focus');
+  activeRange = null;
+}
+function markRangeLead() {
+  const el=markerRecords.get(rangeLead(activeRange.data)?.id)?.marker.getElement();
+  el?.classList.add('range-focus');
+}
+function focusRange(m, fit = true) {
+  if (!m.range) return;
+  if (indoorOpen) IndoorMap.close();
+  clearRange();
+  const layer = L.rectangle(m.range,{interactive:false,weight:2,color:'#ffe2a0',dashArray:'6 5',
+    fillColor:'#e4ae54',fillOpacity:0.18,className:'rumor-area'}).addTo(map);
+  activeRange = {data:m,layer};
+  markRangeLead();
+  if (fit) {
+    const right = map.getSize().x > 850 && detailPanel.classList.contains('active') ? detailPanel.offsetWidth : 0;
+    const [[y,x],[y2,x2]]=m.range;
+    const maxZoom = Math.min(y2-y,x2-x)<6 ? 3.6 : 2.3;
+    map.fitBounds(m.range,{paddingTopLeft:[48,60],paddingBottomRight:[right+48,60],maxZoom,animate:false});
+  }
+}
+map.on('click',clearRange);
+document.addEventListener('sp:indoormode',clearRange);
+document.addEventListener('sp:mapview',clearRange);
+
  
 markersData.forEach(m => {
   if (!m.rewards && REWARD_TEMPLATES[m.itemId]) m.rewards = REWARD_TEMPLATES[m.itemId];
@@ -211,11 +276,11 @@ markersData.forEach(m => {
  
  
 function isMarkerShown(data, item, zoom = map.getZoom()) {
+  if (!availableOnMap(data)) return false;
+  if (data.range && rangeLead(data)!==data) return false;
   if (indoorOpen) return false;                                          
   if (data.indoor) return false;                                         
   if (hideCollected && data.collected) return false;                     
-   
-   
   if (!isRegionVisible(regionOf(data))) return false;                    
   if (item.minZoom !== undefined && zoom < item.minZoom) return false;   
   return true;
@@ -231,12 +296,18 @@ const DUP_OFFSETS = [[0, 0], [16, 11], [-16, 11], [0, -16], [16, -11], [-16, -11
 
 function buildMarkers() {
   const posSeen = new Map();
+  rumorGroups.clear();
+  for (const m of markersData) if (m.range) {
+    const key=m.range.join(',');
+    if (!rumorGroups.has(key)) rumorGroups.set(key,[]);
+    rumorGroups.get(key).push(m);
+  }
   categories.forEach(cat => {
     cat.items.forEach(item => {
       const group = L.layerGroup();
       markerGroups[item.id] = group;
       markersData.filter(m => m.itemId === item.id).forEach(data => {
-        const key = data.pos.join(',');
+        const key = data.range ? data.id : data.pos.join(',');
         const nth = posSeen.get(key) || 0;
         posSeen.set(key, nth + 1);
         const off = DUP_OFFSETS[nth] || DUP_OFFSETS[DUP_OFFSETS.length - 1];
@@ -248,6 +319,21 @@ function buildMarkers() {
         });
 
          
+        marker.on('add', () => {
+          const el=marker.getElement();
+          el.dataset.point=data.id;
+          if (data.range) {
+            el.classList.add('rumor-marker');
+            el.setAttribute('aria-label',LMark(data)+' · '+T('ui.rumorRange'));
+            const count=rumorSiblings(data).length;
+            if (count>1) {
+              const badge=document.createElement('span');
+              badge.className='rumor-count';
+              badge.textContent=count;
+              el.append(badge);
+            }
+          }
+        });
         marker.on('mouseover', () => showHoverCard(data,item,marker));
         marker.on('mouseout remove',hideHoverCard);
         marker.on('click', ({originalEvent}) => {
@@ -265,6 +351,15 @@ function buildMarkers() {
 }
 
  
+ 
+function rebuildMarkers() {
+  Object.values(markerGroups).forEach(g => map.removeLayer(g));
+  Object.keys(markerGroups).forEach(k => delete markerGroups[k]);
+  markerRecords.clear();
+  buildMarkers();
+  renderMarkers();
+}
+
  
  
  
@@ -297,6 +392,7 @@ const ICON_BOX = {
   'cat.svg': [0.039, 0.133, 0.891, 0.656],
   'doorlock.svg': [0.102, 0.133, 0.734, 0.703],
   'package.svg': [0.160, 0.129, 0.832, 0.738],
+  'rumor.svg': [0.119, 0.150, 0.762, 0.700],
   'boss.svg': [0.195, 0.148, 0.609, 0.703],
   'rescue.svg': [0.133, 0.133, 0.734, 0.734],
   'wallgame.svg': [0.102, 0.133, 0.797, 0.766],
@@ -376,8 +472,6 @@ function applyGroupVisibility() {
     cat.items.forEach(item => {
       const g = markerGroups[item.id];
       if (!g) return;
-       
-       
       const vis = item.visible;
        
       const show = vis && (item.minZoom === undefined || z >= item.minZoom);
@@ -402,6 +496,12 @@ function renderMarkers() {
   applyMarkerVisibility();
   if (window.IndoorMap) IndoorMap.refresh();    
   applyGroupVisibility();
+  if (activeRange) {
+    const lead=rangeLead(activeRange.data);
+    const rec=lead && markerRecords.get(lead.id);
+    if (!rec?.shown || !rec.item.visible) clearRange();
+    else markRangeLead();
+  }
   updateVisibleCount();
    
   if (selectedId) applySelection();
@@ -413,7 +513,6 @@ function updateVisibleCount() {
   const z = map.getZoom();
   let shown = 0;
   markerRecords.forEach(rec => {
-     
     if (!rec.item.visible) return;
     if (isMarkerShown(rec.data, rec.item, z)) shown++;
   });
@@ -553,7 +652,7 @@ function assignRegions() {
   const known = new Set(regions.map(r => r.name));
   const unknown = new Map();
   markersData.forEach(m => {
-    if (!known.has(m.region)) unknown.set(m.region, (unknown.get(m.region) || 0) + 1);
+    if (!m.indoor && !known.has(m.region)) unknown.set(m.region, (unknown.get(m.region) || 0) + 1);
   });
   if (unknown.size) {
     console.warn('[区域] 以下名称不在已知区域列表内，请检查点位命名或补 region 字段：',
@@ -584,8 +683,11 @@ bindSearch();
  
  
  
+function regionVisibilityKey() {
+  return provisionalView ? STORAGE_KEY_REGION_VIS + '_provisional' : STORAGE_KEY_REGION_VIS;
+}
 function loadRegionVisibility() {
-  try { regionVisibility = JSON.parse(storage.get(STORAGE_KEY_REGION_VIS, '{}')); }
+  try { regionVisibility = JSON.parse(storage.get(regionVisibilityKey(), '{}')); }
   catch (e) { regionVisibility = {}; }
 }
 
@@ -596,13 +698,14 @@ function blockOfRegion(name) {
 }
 function isRegionVisible(name) {
   if (regionVisibility[name] === false) return false;
+  if (provisionalView) return true;
   const block = blockOfRegion(name);
   return !block || block.visible !== false;
 }
 
 function setRegionVisible(name, visible) {
   regionVisibility[name] = visible;
-  storage.set(STORAGE_KEY_REGION_VIS, JSON.stringify(regionVisibility));
+  storage.set(regionVisibilityKey(), JSON.stringify(regionVisibility));
 }
 
 function updateVisibleBadge(shown) {
@@ -693,15 +796,16 @@ function renderRegionDropdown() {
           Object.keys(stats).forEach(r => {
             setRegionVisible(r, anyHidden);
             const block = blockOfRegion(r);
-            if (block) block.visible = anyHidden;
+            if (block && !provisionalView) block.visible = anyHidden;
           });
-          saveRegionsToStorage();
+          if (!provisionalView) saveRegionsToStorage();
           renderRegions();
         } else {
           const next = !isRegionVisible(name);
           setRegionVisible(name, next);
           const block = blockOfRegion(name);
-          if (block) { block.visible = next; saveRegionsToStorage(); renderRegions(); }
+          if (block && !provisionalView) { block.visible = next; saveRegionsToStorage(); }
+          renderRegions();
         }
         renderRegionDropdown();
         renderFilterMarkers();
@@ -803,7 +907,7 @@ function renderRegions() {
 
   regions.forEach(region => {
     if (!region.points || region.points.length < 3) return;
-    if (region.visible === false) return;
+    if (!isRegionVisible(region.name)) return;
 
      
      
@@ -953,10 +1057,29 @@ function loadHideCollected() {
 }
 
  
+function refreshMapView() {
+  closeDetailPanel();
+  hideHoverCard();
+  firstHint.classList.remove('show');
+  regionDdPanel.classList.remove('open');
+  searchInput.value = '';
+  searchResults.classList.remove('active');
+  searchResults.replaceChildren();
+  selectMapView();
+  loadRegionVisibility();
+  loadItemVisibility();
+  renderRegions();
+  rebuildMarkers();
+  renderCategories();
+  categoryList.scrollTop = 0;
+  syncQuickActions();
+  document.dispatchEvent(new Event('sp:progresschange'));
+}
 hideCollectedSwitch.addEventListener('change', (e) => {
   hideCollected = e.target.checked;
   storage.set(STORAGE_KEY_HIDE_COLLECTED, hideCollected ? '1' : '0');
   renderFilterMarkers();
+  renderCategories();
 });
  
  
@@ -1003,7 +1126,7 @@ sidebar.addEventListener('transitionend', (e) => {
   const root = document.documentElement;
   const viewport = window.visualViewport;
   function fitViewport() {
-
+     
     if (viewport && Math.abs(viewport.scale - 1) > 0.01) return;
     const height = viewport?.height || window.innerHeight;
     if (height > 0) root.style.setProperty('--visible-height', `${height}px`);
@@ -1063,15 +1186,19 @@ sidebar.addEventListener('transitionend', (e) => {
  
  
  
+function itemVisibilityKey() {
+  if (provisionalView) return STORAGE_KEY_ITEM_VIS + '_provisional';
+  return STORAGE_KEY_ITEM_VIS;
+}
 function loadItemVisibility() {
   let saved = null;
-  try { saved = JSON.parse(storage.get(STORAGE_KEY_ITEM_VIS, 'null')); } catch (e) {}
+  try { saved = JSON.parse(storage.get(itemVisibilityKey(), 'null')); } catch (e) {}
   const items = saved && saved.items ? saved.items : (saved || {});
   const expanded = saved && saved.expanded ? saved.expanded : null;
   categories.forEach(cat => {
     cat.items.forEach(item => {
        
-      item.visible = !!(items[item.id] === true);
+      item.visible = items[item.id] === true || (provisionalView && items[item.id] === undefined);
     });
      
     if (expanded && expanded[cat.id] !== undefined) cat.expanded = expanded[cat.id];
@@ -1084,7 +1211,7 @@ function saveItemVisibility() {
     cat.items.forEach(item => { items[item.id] = item.visible; });
     expanded[cat.id] = !!cat.expanded;
   });
-  storage.set(STORAGE_KEY_ITEM_VIS, JSON.stringify({ items, expanded }));
+  storage.set(itemVisibilityKey(), JSON.stringify({ items, expanded }));
 }
 
  
@@ -1101,7 +1228,7 @@ function isCompactLayout() {
 }
 
 function showFirstHintOnce() {
-  if (firstHint.classList.contains('show') || Number(regionVisibleCount?.textContent) !== 0 || storage.get(STORAGE_KEY_FIRST_HINT) === '1') return;
+  if (!byId('saveNotice').hidden || firstHint.classList.contains('show') || Number(regionVisibleCount?.textContent) !== 0 || storage.get(STORAGE_KEY_FIRST_HINT) === '1') return;
 
   firstHintText.textContent = isCompactLayout() ? T('ui.hintMobile') : T('ui.hintDesktop');
   firstHint.classList.add('show');
@@ -1122,9 +1249,11 @@ function showFirstHintOnce() {
  
 loadRegionsFromStorage();
 assignRegions();
+initSaveProtection();
 loadProgress();
 loadNotes();
 loadHideCollected();
+selectMapView();
 loadShowRegions();
 loadRegionVisibility();
 loadItemVisibility();
@@ -1160,14 +1289,15 @@ renderRegionDropdown();
 (() => {
   const id = new URLSearchParams(location.search).get('open');
   if (!id) return;
-  const data = markersData.find(m => m.id === id);
-  if (!data) return;
+  const data = markerArchive.find(m => m.id === id);
+  if (data?.provisional && !availableOnMap(data)) setProvisionalView(true);
+  if (!data || !availableOnMap(data)) return;
   const item = findItemOfMarker(data) || (() => {
     let hit = null;
     categories.forEach(c => c.items.forEach(it => { if (it.id === data.itemId) hit = it; }));
     return hit;
   })();
-  if (item) setTimeout(() => openDetailPanel(data, item), 60);
+  if (item) setTimeout(() => visitMarker(data), 60);
 })();
 
  
@@ -1183,32 +1313,8 @@ btnExportProgress.addEventListener('click', exportProgress);
 btnImportProgress.addEventListener('click', () => importFileInput.click());
 importFileInput.addEventListener('change', (e) => {
   const file = e.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = (event) => {
-    try {
-      const saved = JSON.parse(event.target.result);
-      const {progress, notes} = validateProgressFile(saved);
-      markersData.forEach(m => {
-        if (Object.prototype.hasOwnProperty.call(progress, m.id)) m.collected = progress[m.id];
-      });
-      saveProgress();
-      if (notes) {
-        const merged = {};
-        markersData.forEach(m => { if (m.note) merged[m.id] = m.note; });
-        Object.assign(merged, notes);
-        storage.set(STORAGE_KEY_NOTES, JSON.stringify(merged));
-        markersData.forEach(m => { if (Object.prototype.hasOwnProperty.call(merged, m.id)) m.note = merged[m.id]; });
-      }
-      renderMarkers();
-      renderCategories();
-      alert(T('ui.alertImportOk'));
-    } catch (err) {
-      alert(T('ui.alertImportBad'));
-    }
-  };
-  reader.readAsText(file);
   e.target.value = '';  
+  if (file) importProgress(file);
 });
 
  
@@ -1225,6 +1331,9 @@ document.addEventListener('sp:langchange', () => {
   renderRegions();
   if (window.IndoorMap && IndoorMap.relabel) IndoorMap.relabel();
   const selected = markerRecords.get(selectedId);
+  for (const {data,marker} of markerRecords.values()) {
+    if (data.range) marker.getElement()?.setAttribute('aria-label',LMark(data)+' · '+T('ui.rumorRange'));
+  }
   if (selected) { const top = detailPanel.scrollTop; openDetailPanel(selected.data, selected.item); detailPanel.scrollTop = top; }
   if (firstHint.classList.contains('show')) firstHintText.textContent = T(isCompactLayout() ? 'ui.hintMobile' : 'ui.hintDesktop');
   if (searchResults.classList.contains('active')) searchInput.dispatchEvent(new Event('input'));

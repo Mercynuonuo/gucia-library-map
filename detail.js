@@ -20,6 +20,7 @@ function flashCopyResult(btn, ok) {
 
 function openDetailPanel(data, item) {
   hideHoverCard();
+  if (!data.range) clearRange();
   const isCollected = data.collected;
   const esc = SilverMap.escapeHTML;
   const text = (key, vars) => esc(T(key, vars));
@@ -28,7 +29,7 @@ function openDetailPanel(data, item) {
   const showOriginal = LANGCUR() !== 'zh' && noteText && noteText === rawNote;
   const district = LRegion(regionOf(data));
   const coords = data.indoor ? [data.indoor.x, data.indoor.y] : [data.pos[1], data.pos[0]];
-  const showCoords = coords.every(Number.isFinite);
+  const showCoords = !data.range && coords.every(Number.isFinite);
   const statusLabel = () => data.collected ? uiExtra('archived') : T('dossier.inProgress');
   const waxSeal = `<div class="detail-wax-seal" aria-hidden="true"><div class="wax-seal-body"><div class="wax-seal-zh">${esc(uiExtra('archived'))}</div>${LANGCUR() === 'en' ? '' : '<div class="wax-seal-en">ARCHIVED</div>'}</div></div>`;
 
@@ -69,10 +70,10 @@ function openDetailPanel(data, item) {
     : '';
 
    
-
+  
 
    
-
+  
 
    
   const rewardsHtml = (data.rewards && data.rewards.length > 0)
@@ -90,9 +91,9 @@ function openDetailPanel(data, item) {
     : '';
 
    
+  
 
-
-  const quickNavHtml = !data.indoor ? `
+  const quickNavHtml = !data.indoor && !data.range ? `
     <div class="detail-nav-bar">
       <button type="button" class="detail-nav-btn" id="btnCenterMarker">
         <svg class="ui-ic ui-ic-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
@@ -104,6 +105,17 @@ function openDetailPanel(data, item) {
       </button>
     </div>` : '';
 
+  const siblings = rumorSiblings(data);
+  const rumorHtml = data.itemId==='explore_rumor' ? `
+    <div class="rumor-text">${text('rumor.'+data.id)}</div>
+    ${data.range ? `<div class="location-hint range-note"><b>${text('ui.rumorRange')}</b>${text('ui.rumorHint')}
+      <button type="button" id="seeRange">${text('ui.rumorFocus')}</button></div>` : ''}
+    ${siblings.length>1 ? `<div class="rumor-related"><b>${text('ui.rumorOthers')}</b>
+      ${siblings.map(m=>`<button type="button" data-related="${m.id}" ${m===data?'aria-current="true"':''}><small>${m.collected?'✓ ':''}${m.id}</small>${esc(LMark(m))}</button>`).join('')}</div>`:''}` : '';
+  const locationHint = data.provisional || data.photoSoon ? `
+    <div class="location-hint"><b>${text(data.provisional?'ui.checkPoint':'ui.photoSoon')}</b>
+      ${data.provisional?text('ui.checkHelp'):''}
+      ${data.floorEstimate?`<strong>${text('ui.floorEstimate')}</strong>`:''}</div>` : '';
   detailContent.innerHTML = `
     <div class="detail-head${isCollected ? ' has-seal' : ''}">
       <div class="detail-dossier-id">ARCHIVE · ${esc(data.id)}</div>
@@ -113,13 +125,15 @@ function openDetailPanel(data, item) {
     </div>
     <div class="detail-desc">${text('dossier.district')} <strong>${esc(district)}</strong>${showCoords ? ` · ${text('dossier.coordinates')} <code>${coords.join(', ')}</code>` : ''}</div>
 
-
-
+    ${locationHint}
+    ${rumorHtml}
+    
+    
     ${imageHtml}
     ${noteHtml}
     ${rewardsHtml}
 
-
+    
 
     <div class="detail-meta">
       <span class="detail-meta-tag"><svg class="ui-ic ui-ic-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg>${esc(LRegion(regionOf(data)))}</span>
@@ -139,6 +153,17 @@ function openDetailPanel(data, item) {
     </div>
   `;
 
+  byId('seeRange')?.addEventListener('click',()=>{
+    closeDetailPanel();
+    focusRange(data);
+  });
+  for (const button of detailContent.querySelectorAll('[data-related]')) {
+    button.addEventListener('click',()=>{
+      const other=markerRecords.get(button.dataset.related);
+      if (other) openDetailPanel(other.data,other.item);
+    });
+  }
+
    
   const btnCenterMarker = document.getElementById('btnCenterMarker');
   if (btnCenterMarker) {
@@ -151,8 +176,7 @@ function openDetailPanel(data, item) {
   if (btnNextUncollected) {
     btnNextUncollected.addEventListener('click', () => {
       const candidates = markersData.filter(m =>
-
-        !m.indoor && !m.collected && m.id !== data.id && m.itemId === data.itemId
+        availableOnMap(m) && !m.range && !m.indoor && !m.collected && m.id !== data.id && m.itemId === data.itemId
       );
       if (!candidates.length) {
         showToast(uiExtra('allSubCollected'));
@@ -207,13 +231,15 @@ function openDetailPanel(data, item) {
     btnFeedback.addEventListener('click', () => {
        
        
+      let feedbackPosition = data.range ? T('ui.rumorRange') : data.pos.join(', ');
+
       const info = [
         T('ui.fbHeader', { game: T('game.name') }),
         T('ui.fbLineId',     { v: data.id }),
         T('ui.fbLineName',   { v: LMark(data) }),
         T('ui.fbLineCat',    { v: LItem(item) }),
         T('ui.fbLineRegion', { v: LRegion(regionOf(data)) }),
-        T('ui.fbLineCoord',  { v: data.pos[0] + ', ' + data.pos[1] }),
+        T('ui.fbLineCoord',  { v: feedbackPosition }),
         '',
         T('ui.fbProblemType')
       ].join('\n');
@@ -239,6 +265,8 @@ function openDetailPanel(data, item) {
       head.querySelector('.detail-wax-seal')?.remove();
       if (data.collected) head.insertAdjacentHTML('beforeend', waxSeal);
       detailContent.querySelector('#dossierStatus').textContent = statusLabel();
+      const related=detailContent.querySelector('[aria-current="true"] small');
+      if (related) related.textContent=(data.collected?'✓ ':'')+data.id;
       renderMarkers();
       renderCategories();
       saveProgress();
@@ -248,6 +276,7 @@ function openDetailPanel(data, item) {
   detailOverlay.classList.add('active');
   detailPanel.classList.add('active');
 
+  if (data.range) focusRange(data,selectedId!==data.id);
   selectedId = data.id;
   applySelection();
 }
@@ -256,10 +285,12 @@ function openDetailPanel(data, item) {
 let selectedId = null;
 
 function applySelection() {
+  const selected=markerRecords.get(selectedId)?.data;
+  const selectedMarker=selected?.range ? rangeLead(selected)?.id : selectedId;
   markerRecords.forEach((rec, id) => {
     const el = rec.marker && rec.marker.getElement ? rec.marker.getElement() : null;
     if (!el) return;
-    const on = (id === selectedId);
+    const on = (id === selectedMarker);
     el.classList.toggle('is-selected', on);
     rec.marker.setZIndexOffset(on ? 1000 : 0);
   });

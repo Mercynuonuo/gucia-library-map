@@ -66,6 +66,11 @@ See the Mulan PSL v1 for more details.
 
   const CHANGELOG = [
     {
+      v: '1.0.1',
+      date: '2026-12-15',
+      items: ['save.changelog', 'ui.changeRumors', 'ui.changePreview', 'ui.changeIndoorIcons'],
+    },
+    {
       v: '1.0.0',
       date: '2026-12-14',
       items: ['ui.changeMobileLayout', 'ui.changeSidebarCompat', 'ui.changeMusicIntro'],
