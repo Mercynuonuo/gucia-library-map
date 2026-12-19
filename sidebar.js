@@ -10,6 +10,27 @@ See the Mulan PSL v1 for more details.
 */
 const fireflyIcon = document.getElementById('fireflyTemplate').innerHTML;
 
+ 
+const questMenu = {id:'quest', name:'任务', icon:'./assets/characters/rain/reading.png', expanded:true};
+function sidebarCategories() {
+  const groups = categories.filter(c=>c.id==='errand' || c.id==='anecdote');
+  if (!groups.length) return categories;
+  const parent = {...questMenu, groups, items:groups.flatMap(g=>g.items)};
+  return categories.filter(c=>!groups.includes(c) || c===groups[0]).map(c=>c===groups[0] ? parent : c);
+}
+
+function syncSidebarVisibility() {
+  for (const cat of sidebarCategories()) {
+    const root=categoryList.querySelector('.category[data-id="'+CSS.escape(cat.id)+'"]');
+    if (!root) continue;
+    syncCategoryVisibility(cat,root);
+    for (const group of cat.groups || []) {
+      const child=root.querySelector('.quest-group[data-id="'+group.id+'"]');
+      if (child) syncCategoryVisibility(group,child);
+    }
+  }
+}
+
 function syncCategoryVisibility(cat, div) {
   const count = cat.items.filter(item=>item.visible).length;
   const partial = count > 0 && count < cat.items.length;
@@ -17,6 +38,9 @@ function syncCategoryVisibility(cat, div) {
   const eye = div.querySelector('.category-eye');
   eye.classList.toggle('partial', partial);
   eye.title = T(count === 0 ? 'ui.catHideAll' : partial ? 'ui.catPartial' : 'ui.catHide');
+  eye.setAttribute('aria-label',LCat(cat)+' · '+eye.title);
+  eye.setAttribute('aria-pressed',partial ? 'mixed' : String(count>0));
+  if (cat.groups) return;
   div.querySelectorAll('.item-card').forEach(card=>{
     const visible = cat.items.find(item=>item.id === card.dataset.item).visible;
     card.classList.toggle('hidden', !visible);
@@ -38,9 +62,9 @@ function renderCategories() {
   const esc = SilverMap.escapeHTML;
   const container = categoryList;
   if (!container) return;
-  const previous = container.querySelector('.rumor-index');
-  const openSections = new Set(Array.from(previous?.querySelectorAll('details[open]') || [],el=>el.dataset.region));
-  const listOpen = previous?.open;
+  const lists = new Map(Array.from(container.querySelectorAll('.rumor-index'), el=>[
+    el.dataset.list, {open:el.open, regions:new Set(Array.from(el.querySelectorAll('details[open]'),r=>r.dataset.region))}
+  ]));
   container.innerHTML = '';
 
    
@@ -55,7 +79,7 @@ function renderCategories() {
     const row = stats.get(m.itemId) || {total:0, collected:0};
     row.total++; if (m.collected) row.collected++; stats.set(m.itemId, row);
   }
-  categories.forEach((cat, catIndex) => {
+  function categoryNode(cat, catIndex, nested=false) {
      
     const visibleCount = cat.items.filter(i => i.visible).length;
     const allHidden = cat.items.length === 0 || visibleCount === 0;
@@ -64,6 +88,7 @@ function renderCategories() {
     const div = document.createElement('div');
     div.className = 'category' + (cat.expanded ? ' expanded' : '') + (allHidden ? ' disabled' : '');
     div.dataset.id = cat.id;
+    if (nested) div.classList.add('quest-group');
 
      
     const header = document.createElement('div');
@@ -96,24 +121,34 @@ function renderCategories() {
     header.addEventListener('click', (e) => {
       if (e.target.closest('.category-eye')) return;
       cat.expanded = !cat.expanded;
+      if (cat.groups) questMenu.expanded = cat.expanded;
       saveItemVisibility();
       renderCategories();
-      if (cat.expanded) animateCategoryCards(container.querySelector(`[data-id="${CSS.escape(cat.id)}"]`));
+      const current=container.querySelector('.category[data-id="'+CSS.escape(cat.id)+'"]');
+      if (cat.expanded) animateCategoryCards(current);
+      if (e.detail===0) current.querySelector('.category-name').focus({preventScroll:true});
     });
     const eyeBtn = header.querySelector('.category-eye');
+    eyeBtn.setAttribute('aria-label',LCat(cat)+' · '+eyeBtn.title);
+    eyeBtn.setAttribute('aria-pressed',partial ? 'mixed' : String(!allHidden));
     eyeBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       const anyVisible = cat.items.some(item => item.visible);
       cat.items.forEach(item => { item.visible = !anyVisible; });
       saveItemVisibility();
-      syncCategoryVisibility(cat, div);
+      syncSidebarVisibility();
       syncQuickActions();
       renderFilterMarkers();
     });
     div.appendChild(header);
 
      
-    if (cat.expanded && cat.items.length > 0) {
+    if (cat.groups && cat.expanded) {
+      const children=document.createElement('div');
+      children.className='quest-groups';
+      cat.groups.forEach((group,i)=>children.append(categoryNode(group,catIndex+i+1,true)));
+      div.append(children);
+    } else if (cat.expanded && cat.items.length > 0) {
       const grid = document.createElement('div');
       grid.className = 'category-grid';
       cat.items.forEach((item, itemIndex) => {
@@ -151,25 +186,29 @@ function renderCategories() {
         card.addEventListener('click', () => {
           item.visible = !item.visible;
           saveItemVisibility();
-          syncCategoryVisibility(cat, div);
+          syncSidebarVisibility();
           syncQuickActions();
           renderFilterMarkers();
         });
         grid.appendChild(card);
       });
       div.appendChild(grid);
-      const rumors = markersData.filter(m=>m.itemId==='explore_rumor'&&m.categoryId===cat.id);
-      if (rumors.length) {
+      const entries = markersData.filter(m=>m.categoryId===cat.id && (m.errand || m.anecdote || m.itemId==='explore_rumor'));
+      if (entries.length) {
+        const saved=lists.get(cat.id);
         const index = document.createElement('details');
         index.className='rumor-index';
-        index.open=!!listOpen;
-        index.innerHTML=`<summary>${esc(T('ui.rumorList'))} · ${rumors.filter(m=>m.collected).length}/${rumors.length}</summary>`;
-        for (const region of new Set(rumors.map(regionOf))) {
-          const rows=rumors.filter(m=>regionOf(m)===region);
+        index.dataset.list=cat.id;
+        index.open=!!saved?.open;
+        const label = cat.id==='explore' ? 'ui.rumorList' : cat.id+'.list';
+        index.innerHTML=`<summary>${esc(T(label))} · ${entries.filter(m=>m.collected).length}/${entries.length}</summary>`;
+        for (const region of new Set(entries.map(regionOf))) {
+          const rows=entries.filter(m=>regionOf(m)===region);
           const section=document.createElement('details');
           section.dataset.region=region;
-          section.open=openSections.has(region);
-          section.innerHTML=`<summary>${esc(LRegion(region))} · ${rows.filter(m=>m.collected).length}/${rows.length}</summary>`+
+          section.open=!!saved?.regions.has(region);
+          const achievement=rows[0].errand?.achievement;
+          section.innerHTML=`<summary>${esc(LRegion(region))} · ${rows.filter(m=>m.collected).length}/${rows.length}${achievement?`<span>${esc(T(achievement))}</span>`:''}</summary>`+
             rows.filter(m=>!hideCollected||!m.collected).map(m=>
               `<button type="button" data-rm="${m.id}"><small>${m.collected?'✓ ':''}${m.id}</small>${esc(LMark(m))}</button>`).join('');
           index.append(section);
@@ -182,8 +221,9 @@ function renderCategories() {
       }
     }
 
-    container.appendChild(div);
-  });
+    return div;
+  }
+  sidebarCategories().forEach((cat,i)=>container.append(categoryNode(cat,i)));
   updateGlobalProgress();
 }
 
@@ -229,29 +269,60 @@ function bindSearch() {
       searchResults.innerHTML = '';
       return;
     }
+    const entries = [];
+    if (window.IndoorMap && !provisionalView) {
+      for (const sc of Object.values(IndoorMap.scenes)) {
+        for (const e of sc.entries || []) {
+          if (!e.id) continue;
+          const label = IndoorMap.entryLabel(sc);
+          if (e.id.toLowerCase().includes(q) || label.toLowerCase().includes(q)) entries.push({id:e.id,sceneId:sc.id,label});
+        }
+      }
+    }
     const searchable = markersData;
-    const exact = searchable.find(m => m.id.toLowerCase() === q);
+    const exact = searchable.find(m => m.id.toLowerCase() === q) ||
+      searchable.find(m => (m.errand || m.anecdote) && (LMark(m).toLowerCase()===q || m.title.toLowerCase()===q));
     const matches = searchable.filter(m => {
       if (m===exact) return false;
       const fields=[m.id,m.name,LMark(m),regionOf(m),LRegion(regionOf(m))];
+      if (m.objective) fields.push(T('item.'+m.itemId), m.title, T(m.objective));
       if (m.itemId==='explore_rumor') fields.push(T('item.explore_rumor'),T('rumor.'+m.id), ...m.rewards.map(r=>LReward(r.name)));
+      const quest=m.errand || m.anecdote;
+      if (quest) {
+        const {achievement,first,entry,previous,otherRegion,role,gate,hint,steps=[],notes=[]}=quest;
+        fields.push(m.title,T('cat.quest'),T('cat.'+m.categoryId),T('item.'+m.itemId),
+          ...[achievement,first,entry,previous,role,gate,hint,...steps,...notes].filter(Boolean).map(k=>T(k)));
+        if (otherRegion) fields.push(LRegion(otherRegion));
+      }
       return fields.some(v=>String(v).toLowerCase().includes(q));
     }).slice(0,exact?49:50);
     if (exact) matches.unshift(exact);
-    searchResults.innerHTML = matches.length
-      ? matches.map(m => {
+    const entryRows = entries.map(e =>
+      '<div class="search-result-item" data-id="'+esc(e.id)+'" data-entry="'+esc(e.sceneId)+'">' +
+      '<img src="./assets/icons/sewer_entrance.svg" alt=""><span>'+esc(e.label)+'</span>' +
+      '<span class="search-result-id">'+esc(e.id)+'</span></div>').join('');
+    searchResults.innerHTML = entries.length || matches.length
+      ? entryRows + matches.slice(0,50-entries.length).map(m => {
           const item = findItemOfMarker(m);
           const icon = (item && item.icon && (item.icon.startsWith('./') || item.icon.startsWith('http')))
             ? `<img src="${esc(item.icon)}" alt="">`
             : '<span class="search-result-emoji">📍</span>';
           const tag = m.indoor ? '<em class="sr-indoor">' + T('ui.indoorBadge') + '</em>' : '';
-          return `<div class="search-result-item${m.collected ? ' collected' : ''}" data-id="${esc(m.id)}">${icon}<span>${esc(LMark(m))}${tag}</span><span class="search-result-id">${esc(m.id)}</span></div>`;
+          return `<div class="search-result-item${m.collected ? ' collected' : ''}" data-id="${esc(m.id)}">${icon}<span>${esc(m.objective || m.errand || m.anecdote ? LMark(m)+' · '+LRegion(regionOf(m)) : LMark(m))}${tag}</span><span class="search-result-id">${esc(m.id)}</span></div>`;
         }).join('')
       : '<div class="search-result-empty">' + T('ui.searchEmpty') + '</div>';
     searchResults.classList.add('active');
 
     searchResults.querySelectorAll('.search-result-item[data-id]').forEach(el => {
       el.addEventListener('click', () => {
+        if (el.dataset.entry) {
+          searchInput.value = '';
+          searchResults.classList.remove('active');
+          closeDetailPanel();
+          if (isCompactLayout() && !sidebar.classList.contains('collapsed')) toggleSidebar();
+          IndoorMap.open(el.dataset.entry, undefined, el.dataset.id);
+          return;
+        }
         const data = markersData.find(m => m.id === el.dataset.id);
         if (!data) return;
         searchInput.value = '';

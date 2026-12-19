@@ -372,9 +372,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const anyVisible = categories.some(c => c.items.some(i => i.visible));
       categories.forEach(c => c.items.forEach(i => { i.visible = !anyVisible; }));
       saveItemVisibility();
-      categoryList.querySelectorAll('.category').forEach(div=>{
-        syncCategoryVisibility(categories.find(cat=>cat.id === div.dataset.id), div);
-      });
+      syncSidebarVisibility();
       syncQuickActions();
       renderFilterMarkers();
     });

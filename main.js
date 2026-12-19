@@ -244,6 +244,13 @@ function clearRange() {
   map.getContainer().querySelector('.range-focus')?.classList.remove('range-focus');
   activeRange = null;
 }
+function focusQuestArea(data, [y,x,radius]) {
+  clearRange();
+  const layer = L.circle([y,x], {radius, interactive:false, weight:2, color:'#ffe2a0',
+    dashArray:'6 5', fillColor:'#e4ae54', fillOpacity:0.14, className:'rumor-area'}).addTo(map);
+  activeRange = {data, layer};
+  map.fitBounds(layer.getBounds(), {padding:[48,60], maxZoom:2.3, animate:false});
+}
 function markRangeLead() {
   const el=markerRecords.get(rangeLead(activeRange.data)?.id)?.marker.getElement();
   el?.classList.add('range-focus');
@@ -393,6 +400,12 @@ const ICON_BOX = {
   'doorlock.svg': [0.102, 0.133, 0.734, 0.703],
   'package.svg': [0.160, 0.129, 0.832, 0.738],
   'rumor.svg': [0.119, 0.150, 0.762, 0.700],
+  'errand_talk.svg': [0.18, 0.16, 0.64, 0.69],
+  'errand_arrival.svg': [0.18, 0.12, 0.64, 0.75],
+  'errand_follow.svg': [0.13, 0.14, 0.74, 0.68],
+  'anecdote_talk.svg': [0.15, 0.16, 0.70, 0.69],
+  'anecdote_arrival.svg': [0.15, 0.13, 0.70, 0.77],
+  'anecdote_guide.svg': [0.13, 0.10, 0.76, 0.78],
   'boss.svg': [0.195, 0.148, 0.609, 0.703],
   'rescue.svg': [0.133, 0.133, 0.734, 0.734],
   'wallgame.svg': [0.102, 0.133, 0.797, 0.766],
@@ -497,10 +510,10 @@ function renderMarkers() {
   if (window.IndoorMap) IndoorMap.refresh();    
   applyGroupVisibility();
   if (activeRange) {
-    const lead=rangeLead(activeRange.data);
+    const lead=activeRange.data.range ? rangeLead(activeRange.data) : activeRange.data;
     const rec=lead && markerRecords.get(lead.id);
     if (!rec?.shown || !rec.item.visible) clearRange();
-    else markRangeLead();
+    else if (lead.range) markRangeLead();
   }
   updateVisibleCount();
    
@@ -574,10 +587,11 @@ map.on('click', (e) => {
  
  
 document.addEventListener('keydown', e => {
-  if (e.key !== 'Escape') return;
+  if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return;
   const layers = [
     ['.lang-layer', () => {}], ['.intro-layer', el => el.querySelector('.intro-skip').click()],
     ['.about-mask', el => el.remove()], ['.tour-layer', el => el.querySelector('.tour-skip').click()],
+    ['#musicPanel:not([hidden])', () => byId('musicClose').click()],
     ['.lightbox.active', closeLightbox], ['.settings-panel.active', closeSettings], ['.detail-panel.active', closeDetailPanel],
     ['body.picking-floor', () => IndoorMap.endPick()], ['body.picking-coord', () => setPicking(false)],
     ['#routeMenu[open]', el => { el.open=false; el.querySelector('summary').focus(); }],
@@ -1195,6 +1209,7 @@ function loadItemVisibility() {
   try { saved = JSON.parse(storage.get(itemVisibilityKey(), 'null')); } catch (e) {}
   const items = saved && saved.items ? saved.items : (saved || {});
   const expanded = saved && saved.expanded ? saved.expanded : null;
+  questMenu.expanded = expanded?.quest ?? true;
   categories.forEach(cat => {
     cat.items.forEach(item => {
        
@@ -1211,6 +1226,7 @@ function saveItemVisibility() {
     cat.items.forEach(item => { items[item.id] = item.visible; });
     expanded[cat.id] = !!cat.expanded;
   });
+  if (categories.some(c=>c.id==='errand' || c.id==='anecdote')) expanded.quest = questMenu.expanded;
   storage.set(itemVisibilityKey(), JSON.stringify({ items, expanded }));
 }
 

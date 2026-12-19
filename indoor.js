@@ -172,11 +172,24 @@ See the Mulan PSL v1 for more details.
   }
 
    
+   
+  function overlappingPins(data) {
+    const p = data.indoor;
+    if (!cur || cur.sceneId !== p.s || cur.floorId !== p.f) return [];
+    const hits = [];
+    for (const pin of pinsEl.querySelectorAll('.id-pin')) {
+      const other = markerRecords.get(pin.dataset.point)?.data;
+      const q = other?.indoor;
+      if (q?.s === p.s && q.f === p.f && Math.abs(q.x - p.x) * scale < pin.offsetWidth &&
+          Math.abs(q.y - p.y) * scale < pin.offsetHeight) hits.push(other);
+    }
+    return hits.includes(data) ? hits : [];
+  }
+
   function renderPins() {
     pinsEl.textContent = '';
     hintEl.hidden = true;
     if (!cur) return;
-    const sc = sceneOf();
     const f = floorOf();
 
     const all = markersData.filter(m => m.indoor && m.indoor.s === cur.sceneId && m.indoor.f === f.id);
@@ -263,15 +276,19 @@ See the Mulan PSL v1 for more details.
 
    
   function clearEntries() {
-    if (entryLayer) { map.removeLayer(entryLayer); entryLayer = null; }
+    const layer = entryLayer;
+    entryLayer = null;
+    if (layer) map.removeLayer(layer);
   }
+
+  const entryLabel = (sc, id) => sceneName(sc) + ' · ' + T('ui.indoorEntry') + (id ? ' · ' + id : '');
 
   function entryPopup(sc, e) {
     const body = e.img
       ? '<img src="' + e.img + '" alt="">'
       : '<div class="entry-empty">' + T('ui.indoorNoPhoto') + '</div>';
     return '<div class="entry-pop">' + body +
-      '<div class="entry-foot"><span class="entry-cap">' + sceneName(sc) + ' · ' + T('ui.indoorEntry') + '</span>' +
+      '<div class="entry-foot"><span class="entry-cap">' + SilverMap.escapeHTML(entryLabel(sc, e.id)) + '</span>' +
       '<span class="entry-fb">' + T('ui.feedback') + '</span></div></div>';
   }
 
@@ -293,7 +310,8 @@ See the Mulan PSL v1 for more details.
       el.addEventListener('click', () => {
         const info = [
           T('ui.fbHeader', { game: T('game.name') }),
-          T('ui.fbLineName', { v: sceneName(sc) }),
+          ...(e.id ? [T('ui.fbLineId', { v: e.id })] : []),
+          T('ui.fbLineName', { v: sceneName(sc) + ' · ' + T('ui.indoorEntry') }),
           T('ui.fbLineCoord', { v: e.pos[0] + ', ' + e.pos[1] }),
           '',
           T('ui.fbProblemType')
@@ -306,24 +324,37 @@ See the Mulan PSL v1 for more details.
     });
   }
 
-  function showEntries(sc) {
+  function showEntries(sc, focusId) {
     clearEntries();
-    const list = (sc.entries || []).filter(e => e && e.pos);
+    const standalone = !cur;
+    const list = (sc.entries || []).filter(e => e?.pos && (!standalone || e.id === focusId));
     if (!list.length) return;
 
     entryLayer = L.layerGroup().addTo(map);
+    entryLayer.entryScene = sc;
     list.forEach(e => {
       const icon = L.divIcon({
         className: 'entry-marker',
         html: '<span class="entry-halo"></span><img src="./assets/icons/sewer_entrance.svg" alt="">',
         iconSize: [44, 44], iconAnchor: [22, 22], popupAnchor: [0, -24]
       });
-      const mk = L.marker(e.pos, { icon, zIndexOffset: 900, title: sceneName(sc) + ' ' + T('ui.indoorEntry'), riseOnHover: true })
+      const mk = L.marker(e.pos, { icon, zIndexOffset: 900, entryId:e.id, title:entryLabel(sc, e.id), riseOnHover:true })
         .addTo(entryLayer)
         .bindPopup(() => entryPopup(sc, e), { className: 'entry-popup-wrap', maxWidth: 340, closeButton: true });
       bindEntryFeedback(mk, sc, e);
     });
-    focusEntries(list);
+    if (!focusId) { focusEntries(list); return; }
+    const target = entryLayer.getLayers().find(marker=>marker.options.entryId===focusId);
+    if (!target) return;
+    const zoom = Math.max(0,map.getZoom());
+     
+    if (standalone) {
+      const layer = entryLayer;
+      target.once('popupclose', () => { if (entryLayer === layer) clearEntries(); });
+    }
+    const center = map.project(target.getLatLng(),zoom).add([standalone ? 0 : view.offsetWidth / 2,-90]);
+    map.stop().setView(map.unproject(center,zoom),zoom,{animate:false});
+    target.openPopup();
   }
 
    
@@ -332,7 +363,9 @@ See the Mulan PSL v1 for more details.
     const drawerW = view.offsetWidth;
     const from = map.getCenter(), z0 = map.getZoom();
 
+    const layer = entryLayer;
     const stillThere = () => {
+      if (entryLayer !== layer) return false;
       const c = map.getCenter();
       return Math.abs(c.lat - from.lat) < 1 && Math.abs(c.lng - from.lng) < 1
         && Math.abs(map.getZoom() - z0) < 0.01;
@@ -409,9 +442,14 @@ See the Mulan PSL v1 for more details.
 
 
    
-  function open(sceneId, floorId) {
+  function open(sceneId, floorId, focusId) {
     const sc = SCENES[sceneId];
     if (!sc || !sc.floors.length) return;
+    if (focusId && map.getContainer().clientWidth - view.offsetWidth < 360) {
+      close();
+      showEntries(sc, focusId);
+      return;
+    }
     cur = { sceneId, floorId: floorId || sc.floors[0].id };
     titleEl.textContent = sceneName(sc);
     view.querySelector('.bp-dwg-code').textContent = 'ARCHITECTURAL SECTION · DWG-' + sc.id.replace(/^current_indoor_/, '');
@@ -428,14 +466,14 @@ See the Mulan PSL v1 for more details.
       preloaded.add(f.img);
       const im = new Image(); im.src = f.img;
     });
-    showEntries(sc);
+    showEntries(sc, focusId);
     loadFloor(cur.floorId);
      
     setTimeout(() => { if (cur) fit(); }, 260);
   }
 
   function close() {
-    if (!cur) return;
+    if (!cur) { clearEntries(); return; }
     cur = null; pointers.clear(); setPicking(false);
      
      
@@ -454,20 +492,22 @@ See the Mulan PSL v1 for more details.
   }
 
   function relabel() {
-    if (!cur) return;
-    const sc = SCENES[cur.sceneId];
-    titleEl.textContent = sceneName(sc);
-    subEl.textContent = floorSubtitle(floorOf());
-    renderFloors();
-    renderPins();
+    const sc = cur ? SCENES[cur.sceneId] : entryLayer?.entryScene;
+    if (!sc) return;
+    if (cur) {
+      titleEl.textContent = sceneName(sc);
+      subEl.textContent = floorSubtitle(floorOf());
+      renderFloors();
+      renderPins();
+    }
      
     entryLayer?.eachLayer(marker => {
-      const title = sceneName(sc) + ' ' + T('ui.indoorEntry');
+      const title = entryLabel(sc,marker.options.entryId);
       marker.options.title = title;
       const icon = marker.getElement(); if (icon) icon.title = title;
       if (!marker.isPopupOpen()) return;
       const body = marker.getPopup().getElement();
-      body.querySelector('.entry-cap').textContent = sceneName(sc) + ' · ' + T('ui.indoorEntry');
+      body.querySelector('.entry-cap').textContent = title;
       body.querySelector('.entry-fb').textContent = T('ui.feedback');
       const empty = body.querySelector('.entry-empty'); if (empty) empty.textContent = T('ui.indoorNoPhoto');
     });
@@ -478,7 +518,8 @@ See the Mulan PSL v1 for more details.
   }).observe(view);
 
   window.IndoorMap = {
-    open, close, refresh, relabel,
+    open, close, refresh, relabel, overlappingPins,
+    entryLabel,
     displayName: (id) => (SCENES[id] ? sceneName(SCENES[id]) : ''),
     togglePick: () => setPicking(!picking),
     endPick: () => setPicking(false),

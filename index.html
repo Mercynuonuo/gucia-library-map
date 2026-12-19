@@ -18,11 +18,11 @@ See the Mulan PSL v1 for more details.
     <meta name="description" content="Gucia Library 是《白银之城》（Silver Palace）的非官方全收集地图。查看点位截图、跟随萤火虫探索路线，记录各区域的收集进度。">
     <link rel="icon" type="image/png" href="./assets/icons/icon_character_head_1016.png">
   
-  <link rel="stylesheet" href="./assets/vendor/leaflet/leaflet.css" />
-  <link rel="stylesheet" href="./style.css">
-  <link rel="stylesheet" href="./map-theme.css">
-  <link rel="stylesheet" href="./map-theme-bridge.css">
-  <link rel="stylesheet" href="./refined.css">
+  <link rel="stylesheet" href="./assets/vendor/leaflet/leaflet.css?v=a783710282418482" />
+  <link rel="stylesheet" href="./style.css?v=9335ac50a93698fa">
+  <link rel="stylesheet" href="./map-theme.css?v=f843927edf24737a">
+  <link rel="stylesheet" href="./map-theme-bridge.css?v=b255b14e38f107a5">
+  <link rel="stylesheet" href="./refined.css?v=00340da51dd88d83">
   <script>try{if(localStorage.getItem('sp_theme')==='parchment')document.documentElement.setAttribute('data-theme','parchment');}catch(e){}</script>
 </head>
 <body>
@@ -262,12 +262,64 @@ See the Mulan PSL v1 for more details.
         </button>
       </div>
 
-      <dialog class="support-dialog" id="supportDialog" aria-labelledby="supportTitle" aria-describedby="supportIntro">
+      <section class="gramophone" id="musicPlayer" aria-labelledby="musicHeading">
+      <div class="gram-dock" id="musicDock">
+        <button id="musicOpen" type="button" aria-controls="musicPanel" aria-expanded="false" data-i18n-title="ui.musicPlayer">
+          <span class="gram-vinyl" aria-hidden="true"></span>
+          <span class="gram-caption">
+            <span class="gram-eyebrow"><span data-i18n="ui.musicPlayer"></span><i class="gram-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></i></span>
+            <span id="musicTitle"></span>
+          </span>
+        </button>
+        <button type="button" id="musicQuick" class="gram-key"></button>
+      </div>
+      <div id="musicPanel" class="gram-panel" hidden>
+        <header class="gram-head">
+          <span class="gram-vinyl" aria-hidden="true"></span>
+          <div class="gram-meta">
+            <div class="gram-eyebrow"><span id="musicHeading" data-i18n="ui.musicPlayer"></span><span id="musicNumber" aria-hidden="true"></span></div>
+            <label class="gram-select">
+              <span class="gram-sr" id="musicTrackLabel" data-i18n="ui.musicTrack"></span>
+              <select id="musicTrack" aria-labelledby="musicTrackLabel">
+            <option value="firefly-waltz" data-i18n="ui.musicFirefly"></option>
+            <option value="onward-after-the-wind" data-i18n="ui.musicOnward"></option>
+            <option value="one-step-ahead" data-i18n="ui.musicDetective"></option>
+          </select>
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+            </label>
+          </div>
+          <button type="button" id="musicClose" class="gram-key" data-i18n-title="ui.musicCollapse"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+        </header>
+        <div class="gram-time">
+          <span id="musicNow">0:00</span>
+          <input id="musicSeek" type="range" min="0" max="0" step="0.1" value="0" disabled data-i18n-title="ui.musicSeek">
+          <span id="musicEnd">–:––</span>
+        </div>
+        <div class="gram-controls">
+          <button type="button" class="gram-key" id="musicShuffle" aria-pressed="true">
+            <svg class="gram-shuffle" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h2c6 0 8 12 14 12h2m-3-3 3 3-3 3M3 18h2c2 0 3.5-1.3 5-3.4M14 9.4C15.5 7.3 17 6 19 6h2m-3-3 3 3-3 3"/></svg>
+            <svg class="gram-repeat" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V9a4 4 0 0 1 4-4h13m-3-3 3 3-3 3m4 4v3a4 4 0 0 1-4 4H4m3 3-3-3 3-3m3-5 2-2v6"/></svg>
+          </button>
+          <button id="musicPrev" class="gram-key" type="button" data-i18n-title="ui.musicPrev"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14M19 5 8.5 12 19 19Z"/></svg></button>
+          <label class="gram-key gram-play">
+            <input type="checkbox" id="musicSwitch">
+            <span id="musicIcon" aria-hidden="true"></span>
+          </label>
+          <button id="musicNext" class="gram-key" type="button" data-i18n-title="ui.musicNext"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5v14M5 5l10.5 7L5 19Z"/></svg></button>
+          <span class="gram-divider" aria-hidden="true"></span>
+          <button type="button" id="musicMute" class="gram-key"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="gram-sound" d="M15.5 9a5 5 0 0 1 0 6M18.5 6a9 9 0 0 1 0 12"/><path class="gram-silent" d="m16 10 5 5m0-5-5 5"/></svg></button>
+          <input id="musicVolume" type="range" min="0" max="100" step="1" value="100" data-i18n-title="ui.musicVolume">
+        </div>
+      </div>
+      <audio id="mapMusic" preload="none"></audio>
+    </section>
+
+    <dialog class="support-dialog" id="supportDialog" aria-labelledby="supportTitle" aria-describedby="supportIntro">
         <header>
           <h2 id="supportTitle" data-i18n="support.title">支持我们</h2>
           <form method="dialog"><button class="tool-square-btn" type="submit" autofocus data-i18n-title="ui.closePanel" aria-label="关闭">×</button></form>
         </header>
-        <p id="supportIntro" data-i18n="support.intro">感谢你支持地图的持续维护与开发！</p>
+        <p id="supportIntro" data-i18n="support.intro">地图和更新永久免费，支持完全自愿。感谢你帮助五号继续维护这张地图！</p>
         <a class="support-charge" id="supportBilibili" target="_blank" rel="noopener noreferrer">
           <img src="./assets/channel-icons/bilibili.svg" width="20" height="20" alt="" draggable="false">
           <span data-i18n="support.charge">前往 bilibili 充电支持</span>
@@ -278,6 +330,7 @@ See the Mulan PSL v1 for more details.
           <span data-i18n="support.afdian">前往爱发电支持</span>
           <span aria-hidden="true">↗</span>
         </a>
+        <small class="gl-credit-79c6237b098f" data-i18n="ui.creditShort"></small>
       </dialog>
       
       <div class="map-hover-card" id="mapHoverCard" aria-hidden="true"></div>
@@ -305,7 +358,7 @@ See the Mulan PSL v1 for more details.
       </div>
 
       
-      <footer class="site-credit" data-i18n="ui.creditShort" data-i18n-title="ui.credit">白银之城 · 全收集地图 · 非官方玩家自制 · 转载请注明出处</footer>
+      <footer class="site-credit" data-i18n="ui.creditShort" data-i18n-title="ui.credit">五号 Hyperlayer · 永久免费</footer>
     </main>
   </div>
 
@@ -348,17 +401,6 @@ See the Mulan PSL v1 for more details.
           <span class="slider"></span>
         </label>
       </div>
-      <div class="setting-item">
-        <span>
-          <label for="musicSwitch" class="setting-label" data-i18n="ui.backgroundMusic"></label>
-          <small id="musicSwitchHint" class="setting-desc" data-i18n="ui.backgroundMusicHint"></small>
-        </span>
-        <label class="switch">
-          <input type="checkbox" id="musicSwitch" aria-describedby="musicSwitchHint">
-          <span class="slider"></span>
-        </label>
-        <audio id="mapMusic" preload="none" loop src="./assets/audio/firefly-waltz.mp3"></audio>
-      </div>
       <h4 data-i18n="ui.mapDisplay"></h4>
       <div class="setting-item">
         <span><label class="setting-label" for="showProvisional" data-i18n="ui.showProvisional"></label>
@@ -390,6 +432,7 @@ See the Mulan PSL v1 for more details.
         </label>
       </div>
       <div class="settings-section">
+        <button type="button" class="btn-import" id="btnFreeNotice" aria-haspopup="dialog" aria-controls="freeNotice" data-i18n="free.title">关于 Gucia Library</button>
         <button class="btn-export" id="btnReplayIntro" data-i18n="ui.replayIntro">🎬 重看开场引导</button>
         <button class="btn-import" id="btnOfficialChannels" hidden data-i18n="ui.officialChan">📢 官方渠道</button>
       </div>
@@ -421,24 +464,35 @@ See the Mulan PSL v1 for more details.
     <button type="button" id="saveNoticeAction"></button>
     <button type="button" id="saveNoticeClose" data-i18n-title="ui.closePanel">×</button>
   </aside>
-  <script src="./assets/vendor/leaflet/leaflet.js"></script>
-  <script src="./i18n-data.js"></script>
-  <script src="./app-utils.js"></script>
-  <script src="./i18n.js"></script>
-  <script src="./data.js"></script>
-  <script src="./indoor-data.js"></script>
-  <script>window.APP_VERSION = 'v1.0.1 · 2026-12-15';</script>
-  <script src="./onboarding.js"></script>
-  <script src="./map-theme.js"></script>
-  <script src="./detail.js"></script>
-  <script src="./sidebar.js"></script>
-  <script src="./progress.js"></script>
-  <script src="./main.js"></script>
-  <script src="./indoor.js"></script>
-  <script src="./surface-routes.js"></script>
-  <script src="./route-order.js"></script>
-  <script src="./firefly-v4.js"></script>
-  <script src="./refined.js"></script>
-  <script src="./route.js"></script>
+  <dialog id="freeNotice" class="support-dialog free-notice" aria-labelledby="freeTitle" aria-describedby="freeMessage freeSource">
+    <header>
+      <h2 id="freeTitle" data-i18n="free.title">关于 Gucia Library</h2>
+      <button type="button" class="about-close" data-i18n-title="ui.closePanel" autofocus>✕</button>
+    </header>
+    <p id="freeMessage" data-i18n="free.message"></p>
+    <p id="freeSource" data-i18n="free.source"></p>
+    <a class="support-charge" target="_blank" rel="noopener noreferrer" data-i18n="free.link"></a>
+    <button type="button" class="btn-import" data-i18n="free.back">进入地图</button>
+  </dialog>
+
+  <script src="./assets/vendor/leaflet/leaflet.js?v=dc71f8a6880bc3ca"></script>
+  <script src="./i18n-data.js?v=5f12340838fed299"></script>
+  <script src="./app-utils.js?v=49df641382f98625"></script>
+  <script src="./i18n.js?v=6e637590f23e1e4b"></script>
+  <script src="./data.js?v=d2c6c21e001e3fef"></script>
+  <script src="./indoor-data.js?v=95d0447b93536c1b"></script>
+  <script>window.APP_VERSION = 'v1.0.2 · 2026-12-18';</script>
+  <script src="./onboarding.js?v=d0c5ab182e7154ec"></script>
+  <script src="./map-theme.js?v=1203294bbdbce236"></script>
+  <script src="./detail.js?v=0148161bb70d9dd3"></script>
+  <script src="./sidebar.js?v=5792b9f2c00eeedc"></script>
+  <script src="./progress.js?v=b9193cfe0f0b3d99"></script>
+  <script src="./main.js?v=00a3a63151787af2"></script>
+  <script src="./indoor.js?v=79a63a2acfa8336f"></script>
+  <script src="./surface-routes.js?v=9b76131f0a40a030"></script>
+  <script src="./route-order.js?v=e23c014b38604dee"></script>
+  <script src="./firefly-v4.js?v=1f66d4f9b0acad19"></script>
+  <script src="./refined.js?v=b425cc1d85f9d318"></script>
+  <script src="./route.js?v=7a9d748c737938ab"></script>
 </body>
 </html>

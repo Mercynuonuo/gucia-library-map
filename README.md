@@ -1,5 +1,7 @@
 # Gucia Library · 白银之城全收集地图
 
+**永久免费 · 无需会员或激活码**　[作者发布页 · Hyperlayer](https://github.com/Mercynuonuo/gucia-library-map)
+
 哈喽，各位侦探好！我是五号，Gucia Library 的创作者。
 
 我做了这款《白银之城》全收集地图工具，想帮大家少绕点路、少漏几个宝箱。你可以对照实机截图找点位，跟着萤火虫一路探索，找到一个就勾掉一个。每个区域还差多少，打开地图就知道啦！
@@ -15,6 +17,8 @@
 打开「设置 → 地图显示 → 只显示待确认点位」，可单独查找仍待核实的地面和下水道点位。点击「返回主地图」或启动路线指引即可退出。两个视图分别统计进度，导出时保存在同一份文件中。
 
 ## Gucia Library · Silver Palace Complete Collection Map
+
+**Always free. No paid membership or activation code required.** [Get the map from Hyperlayer on GitHub](https://github.com/Mercynuonuo/gucia-library-map)
 
 Hello, Detectives! I’m Wuhao (五号), the creator of Gucia Library.
 

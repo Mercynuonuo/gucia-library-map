@@ -18,6 +18,7 @@ See the Mulan PSL v1 for more details.
   const INTRO_VERSION = 'v1';
   const INTRO_VIDEO = './assets/intro/gucia.mp4';
   const SEEN_KEY = 'sp_intro_seen_ver';
+  const FREE_SEEN_KEY = 'sp_free_notice_seen';
 
    
   function demoSearch(q) {
@@ -65,6 +66,11 @@ See the Mulan PSL v1 for more details.
   };
 
   const CHANGELOG = [
+    {
+      v: '1.0.2',
+      date: '2026-12-18',
+      items: ['ui.changeChallenges', 'ui.changeErrands', 'ui.changePhotos', 'ui.changeMusicSelection', 'ui.changeFree'],
+    },
     {
       v: '1.0.1',
       date: '2026-12-15',
@@ -251,6 +257,7 @@ See the Mulan PSL v1 for more details.
         go.disabled = true;
         if (window.L10n) L10n.setLang(picked);
         store.set(PLAYER_LANG_CONFIRMED, '1');
+        store.set(FREE_SEEN_KEY, '1');
         layer.classList.add('closing');
         layer.classList.remove('show');
         onConfirm();
@@ -359,8 +366,27 @@ See the Mulan PSL v1 for more details.
 
    
 
+  const notice = document.getElementById('freeNotice');
+  notice.querySelector('a').href = CHANNELS.find(c => c.id === 'github').url;
+  notice.querySelectorAll('button').forEach(button => button.addEventListener('click', () => notice.close()));
+  notice.addEventListener('close', () => store.set(FREE_SEEN_KEY, '1'));
+  function showFreeNotice() {
+    if (notice.open) return;
+    if (typeof notice.showModal !== 'function') return openAbout();
+    notice.querySelector('.about-close').setAttribute('aria-label', T('ui.closePanel'));
+    notice.showModal();
+    notice.scrollTop = 0;
+  }
+  document.getElementById('btnFreeNotice').addEventListener('click', () => {
+    closeSettings();
+    showFreeNotice();
+  });
+
   function mountVersion() {
                        
+    if (!needLang && !store.get(FREE_SEEN_KEY)) {
+      document.addEventListener('sp:introready', showFreeNotice, {once:true});
+    }
     const b = el('button', 'app-ver');
     const dateStart = VERSION.indexOf(' · ');
     b.textContent = dateStart < 0 ? VERSION : VERSION.slice(0, dateStart);

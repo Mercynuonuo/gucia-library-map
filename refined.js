@@ -81,20 +81,129 @@ See the Mulan PSL v1 for more details.
 
  
 (() => {
-  const toggle = document.getElementById('musicSwitch');
-  const music = document.getElementById('mapMusic');
-  const key = 'sp_music';
-  toggle.checked = SilverMap.storage.get(key, '1') === '1';
-  let ready = false;
+  const player = byId('musicPlayer'), dock = byId('musicDock'), panel = byId('musicPanel');
+  const open = byId('musicOpen'), close = byId('musicClose'), quick = byId('musicQuick');
+  const toggle = byId('musicSwitch'), music = byId('mapMusic'), track = byId('musicTrack');
+  const seek = byId('musicSeek'), volume = byId('musicVolume'), mute = byId('musicMute');
+  const shuffle = byId('musicShuffle');
+  const store = SilverMap.storage;
+  toggle.checked = store.get('sp_music', '1') === '1';
+  const tracks = Array.from(track.options, option => option.value);
+  const lastTrack = store.get('sp_music_track', '');
+  let random = tracks.length > 1 && store.get('sp_music_shuffle', '1') === '1';
+  const history = [], upcoming = [];
 
+   
+  function queueRound(previous, includePrevious) {
+    const pool = tracks.filter(song => song !== previous);
+    const pick = () => pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+    if (pool.length) upcoming.push(pick());
+    if (includePrevious && tracks.includes(previous)) pool.push(previous);
+    while (pool.length) upcoming.push(pick());
+  }
+  function startFromSelection() {
+    history.length = upcoming.length = 0;
+    if (random) queueRound(track.value, false);
+  }
+  if (random && toggle.checked) {
+    queueRound(lastTrack, true);
+    track.value = upcoming.shift();
+    if (tracks.includes(lastTrack)) history.push(lastTrack);
+  } else {
+    track.value = tracks.includes(lastTrack) ? lastTrack : tracks[0];
+    startFromSelection();
+  }
+  let ready = false, playAttempt = 0;
+  const clock = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+  const icons = ['M7 4v16l13-8Z', 'M6 5h4v14H6zm8 0h4v14h-4z'];
+  function label(el, key) {
+    el.title = T(key);
+    el.setAttribute('aria-label', el.title);
+  }
+  function updatePlay() {
+    const playing = !music.paused && !music.ended;
+    player.classList.toggle('is-playing', playing);
+    const key = toggle.checked ? 'ui.musicPause' : 'ui.musicPlay';
+    label(toggle, key);
+    label(quick, key);
+    const icon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="${icons[+toggle.checked]}"/></svg>`;
+    quick.innerHTML = byId('musicIcon').innerHTML = icon;
+  }
+  function updateTitle() {
+    const title = track.selectedOptions[0].textContent;
+    byId('musicTitle').textContent = track.title = title;
+    open.title = T('ui.musicPlayer') + ' · ' + title;
+    open.setAttribute('aria-label', open.title);
+    byId('musicNumber').textContent = [track.selectedIndex + 1, track.length].map(n => String(n).padStart(2,'0')).join(' / ');
+  }
+  function updateTime() {
+    const total = Number.isFinite(music.duration) ? music.duration : 0;
+    seek.disabled = !total;
+    seek.max = total;
+    seek.value = music.currentTime;
+    seek.style.setProperty('--level', (total ? music.currentTime / total * 100 : 0) + '%');
+    byId('musicNow').textContent = clock(music.currentTime);
+    byId('musicEnd').textContent = total ? clock(total) : '–:––';
+    seek.setAttribute('aria-valuetext', clock(music.currentTime));
+  }
+  function setOpen(show, focus = false) {
+    panel.hidden = !show;
+    dock.hidden = show;
+    open.setAttribute('aria-expanded', String(show));
+    if (show) {
+      updateTime();
+      if (music.readyState === 0 && music.paused) music.preload = 'metadata';
+    }
+    if (focus) (show ? track : open).focus({preventScroll:true});
+  }
+  open.addEventListener('click', event => setOpen(true, event.detail === 0));
+  close.addEventListener('click', () => setOpen(false, true));
+  document.addEventListener('pointerdown', e => {
+    if (!panel.hidden && !player.contains(e.target)) setOpen(false);
+  }, true);
+  document.addEventListener('focusin', e => {
+    if (!panel.hidden && !player.contains(e.target)) setOpen(false);
+  });
+  function paintVolume() {
+    const silent = music.muted || !music.volume;
+    label(mute, silent ? 'ui.musicUnmute' : 'ui.musicMute');
+    mute.setAttribute('aria-pressed', String(silent));
+    volume.value = silent ? 0 : Math.round(music.volume * 100);
+    volume.style.setProperty('--level', volume.value + '%');
+    volume.setAttribute('aria-valuetext', volume.value + '%');
+  }
+  function setVolume(value) {
+    music.volume = value / 100;
+    music.muted = !value;
+    if (value) store.set('sp_music_volume', String(value));
+    store.set('sp_music_muted', music.muted ? '1' : '0');
+    paintVolume();
+  }
+  const savedVolume = () => Math.max(1, Math.min(100, Number(store.get('sp_music_volume', '100')) || 100));
+  music.volume = savedVolume() / 100;
+   
+  const probe = music.volume === 1 ? .5 : 1;
+  music.volume = probe;
+  volume.hidden = music.volume !== probe;
+  music.volume = savedVolume() / 100;
+  music.muted = store.get('sp_music_muted') === '1';
+  volume.oninput = () => setVolume(Number(volume.value));
+  mute.onclick = () => setVolume(music.muted || !music.volume ? savedVolume() : 0);
+  seek.oninput = () => { if (!seek.disabled) music.currentTime = Number(seek.value); };
+  for (const name of ['timeupdate','durationchange','loadedmetadata','emptied']) {
+    music.addEventListener(name, () => { if (!panel.hidden) updateTime(); });
+  }
+  music.addEventListener('play', updatePlay);
+  music.addEventListener('pause', updatePlay);
   function failed() {
     if (!toggle.checked) return;
     toggle.checked = false;
-    SilverMap.storage.set(key, '0');
+    store.set('sp_music', '0');
+    updatePlay();
     showToast(T('ui.musicFailed'));
   }
-
   function sync() {
+    const attempt = ++playAttempt;
     document.removeEventListener('click', sync, true);
     document.removeEventListener('keydown', sync, true);
     if (!ready || document.hidden || !toggle.checked) {
@@ -104,23 +213,78 @@ See the Mulan PSL v1 for more details.
     if (!music.paused) return;
     if (music.error) music.load();
     music.play().catch(error => {
-      if (error.name === 'AbortError' || !ready || document.hidden || !toggle.checked) return;
+      if (attempt !== playAttempt || error.name === 'AbortError' || !ready || document.hidden || !toggle.checked) return;
       if (error.name !== 'NotAllowedError') return failed();
-       
       document.addEventListener('click', sync, true);
       document.addEventListener('keydown', sync, true);
     });
   }
-  toggle.addEventListener('change', () => {
-    SilverMap.storage.set(key, toggle.checked ? '1' : '0');
+  function selectTrack() {
+    store.set('sp_music_track', track.value);
+    music.pause();
+    music.src = `./assets/audio/${track.value}.mp3`;
+    if (!panel.hidden) music.preload = 'metadata';
+    updateTitle();
     sync();
+  }
+  quick.onclick = () => toggle.click();
+  toggle.onchange = () => {
+    store.set('sp_music', toggle.checked ? '1' : '0');
+    updatePlay();
+    sync();
+  };
+  function updateMode() {
+    music.loop = !random;
+    shuffle.setAttribute('aria-pressed', String(random));
+    shuffle.setAttribute('aria-label', T('ui.musicShuffle'));
+    shuffle.title = T(random ? 'ui.musicShuffleOn' : 'ui.musicShuffleOff');
+  }
+  shuffle.hidden = tracks.length < 2;
+  shuffle.onclick = () => {
+    random = !random;
+    store.set('sp_music_shuffle', random ? '1' : '0');
+    startFromSelection();
+    updateMode();
+  };
+  track.onchange = () => {
+    startFromSelection();
+    selectTrack();
+  };
+  function step(delta) {
+    if (!random) {
+      track.selectedIndex = (track.selectedIndex + delta + track.length) % track.length;
+    } else if (delta < 0 && history.length) {
+      upcoming.unshift(track.value);
+      track.value = history.pop();
+    } else if (delta < 0) {
+      track.selectedIndex = (track.selectedIndex + track.length - 1) % track.length;
+      startFromSelection();
+    } else {
+      if (!upcoming.length) queueRound(track.value, true);
+      history.push(track.value);
+      if (history.length > 50) history.shift();
+      track.value = upcoming.shift();
+    }
+    selectTrack();
+  }
+  byId('musicPrev').onclick = () => step(-1);
+  byId('musicNext').onclick = () => step(1);
+  music.addEventListener('ended', () => {
+    if (random && toggle.checked && music.ended) step(1);
   });
-  music.addEventListener('error', failed);
-  document.addEventListener('sp:introstart', () => { ready = false; sync(); });
+  music.addEventListener('error', () => { if (music.error) failed(); });
+  function translate() {
+    updateMode(); updateTitle(); updatePlay(); paintVolume();
+    label(seek, 'ui.musicSeek'); label(volume, 'ui.musicVolume');
+  }
+  document.addEventListener('sp:langchange', translate);
+  document.addEventListener('sp:introstart', () => { ready = false; setOpen(false); sync(); });
   document.addEventListener('sp:introready', () => { ready = true; sync(); });
   document.addEventListener('visibilitychange', sync);
   window.addEventListener('pagehide', () => music.pause());
   window.addEventListener('pageshow', sync);
+  selectTrack();
+  translate();
 })();
 
 function spawnRefinedSparks(x, y, boost = 1) {

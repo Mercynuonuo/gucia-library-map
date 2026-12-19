@@ -18,24 +18,58 @@ function flashCopyResult(btn, ok) {
   }, 1500);
 }
 
+function renderQuestInfo(data, item, quest, text, esc) {
+  const {achievement,needed,otherRegion,entry,first,role,gate,hint,steps=[],notes=[],ranges=[]} = quest;
+  const target = entry ? text('errand.entrance',{place:T(entry)})
+    : data.itemId==='anecdote_guide' ? text('quest.surface')
+    : data.itemId==='anecdote_arrival' ? text('quest.arrivalHint')
+    : data.itemId==='anecdote_talk' ? text('quest.reference')
+    : text('errand.hint.'+data.itemId);
+  const areaLabel = ranges.length>1 ? 'quest.sequence' : data.itemId==='errand_follow' ? 'quest.previousArea' : 'quest.area';
+  return `<section class="location-hint quest-info">
+      <b>${esc(LItem(item))}${role ? ' · '+text(role) : ''}</b>
+      <p>${target}</p>
+      ${otherRegion ? `<p>${text('errand.regionNote',{region:LRegion(otherRegion)})}</p>` : ''}
+      ${first ? `<p class="quest-objective">${text('errand.objective')} · ${text(first)}</p>` : ''}
+      ${ranges.length ? `<div class="quest-areas">${ranges.map((_,i)=>
+        `<button type="button" data-quest-area="${i}">${text(areaLabel,{n:i+1})}</button>`).join('')}</div>` : ''}
+      <div class="quest-gate">
+        <b>${text('quest.main')}</b>
+        <p class="quest-objective">${text(gate)}</p>
+        ${hint ? `<p>${text(hint)}</p>` : ''}
+        ${steps.length ? `<b>${text('quest.steps')}</b><ol>${steps.map(k=>`<li>${text(k)}</li>`).join('')}</ol>` : ''}
+        ${notes.map(k=>`<p class="quest-note">${text(k)}</p>`).join('')}
+      </div>
+      ${achievement ? `<div class="quest-gate"><b>${text('errand.achievement')} · ${text(achievement)}</b>
+        ${needed ? `<p>${text('quest.achievement',{n:needed})}</p>` : ''}</div>` : ''}
+    </section>`;
+}
+
 function openDetailPanel(data, item) {
   hideHoverCard();
+  if (data.id !== selectedId && (data.errand || data.anecdote)) detailPanel.scrollTop = 0;
   if (!data.range) clearRange();
   const isCollected = data.collected;
+  const quest = data.errand || data.anecdote;
   const esc = SilverMap.escapeHTML;
   const text = (key, vars) => esc(T(key, vars));
   const rawNote = (data.note || '').trim();
-  const noteText = L10n.markerNote(rawNote);
+  const isGuide = data.note === originalNotes.get(data.id);
+  const sharedHint = !!rawNote && data.rewardNote === rawNote;
+  const noteText = !isGuide ? rawNote : sharedHint ? L10n.rewardNote(rawNote) : L10n.markerNote(rawNote);
+  const noteFace = data.noteFace && isGuide ? data.noteFace : '';
   const showOriginal = LANGCUR() !== 'zh' && noteText && noteText === rawNote;
   const district = LRegion(regionOf(data));
   const coords = data.indoor ? [data.indoor.x, data.indoor.y] : [data.pos[1], data.pos[0]];
+  const floorName = data.indoor ? T('ui.floorB' + data.indoor.f.slice(-1)) : '';
+  const indoorHint = data.indoor?.bounds ? T('ui.indoorBounds') : data.indoor?.approximate ? T('ui.indoorNearby') : '';
+  const coordLabel = indoorHint || data.gateReference ? 'ui.indoorRefCoords' : 'dossier.coordinates';
   const showCoords = !data.range && coords.every(Number.isFinite);
   const statusLabel = () => data.collected ? uiExtra('archived') : T('dossier.inProgress');
   const waxSeal = `<div class="detail-wax-seal" aria-hidden="true"><div class="wax-seal-body"><div class="wax-seal-zh">${esc(uiExtra('archived'))}</div>${LANGCUR() === 'en' ? '' : '<div class="wax-seal-en">ARCHIVED</div>'}</div></div>`;
 
    
-   
-  const pwd = extractPasswords(noteText);
+  const pwd = extractPasswords(rawNote);
   const pwdChips = pwd.map(code => `<button type="button" class="pwd-chip brass-lock-box" data-pwd="${esc(code)}" title="${esc(uiExtra('copyPwd'))}">
     <span class="brass-lock-label"><span>${text('ui.password')}</span><small>${esc(uiExtra('copyPwd'))}</small></span>
     <span class="brass-wheels">${[...code].map(d=>`<span class="brass-digit">${esc(d)}</span>`).join('')}</span></button>`).join('');
@@ -54,7 +88,7 @@ function openDetailPanel(data, item) {
         <span>${LANGCUR() === 'en' ? '' : 'DETECTIVE FIELD MEMO · '}${text('dossier.memo')}</span>
         ${'<span>TYPEWRITER LOG</span>'}
       </div>
-      <div class="detail-note-text tn-body${noteText ? '' : ' is-empty'}" id="noteText">${noteText ? esc(noteText) : T('ui.noteEmpty')}</div>
+      <div class="detail-note-text tn-body${noteText ? '' : ' is-empty'}" id="noteText">${noteText ? esc(noteText) : T('ui.noteEmpty')}${noteFace ? ' <span style="white-space:nowrap" aria-hidden="true">'+esc(noteFace)+'</span>' : ''}</div>
       ${pwdHtml}
       ${''}
     </div>`;
@@ -79,7 +113,8 @@ function openDetailPanel(data, item) {
   const rewardsHtml = (data.rewards && data.rewards.length > 0)
     ? `<div class="detail-rewards">
          <div class="detail-rewards-title">${text('dossier.rewards')}</div>
-         ${data.rewardNote ? `<div class="detail-rewards-note">${esc(L10n.rewardNote(data.rewardNote))}</div>` : ''}
+         ${quest?.rewardPending ? `<div class="detail-rewards-note">${text('quest.rewardHint')}</div>` : ''}
+         ${data.rewardNote && !sharedHint ? `<div class="detail-rewards-note">${esc(L10n.rewardNote(data.rewardNote))}</div>` : ''}
          ${data.rewards.map(r => `
            <div class="reward-item">
              <span class="reward-dot"></span>
@@ -106,15 +141,26 @@ function openDetailPanel(data, item) {
     </div>` : '';
 
   const siblings = rumorSiblings(data);
+  const challengeHtml = data.objective ? `
+    <section class="location-hint errand-info">
+      <b>${esc(LItem(item))}${data.indoor ? ' · '+text('ui.floorB1') : ''}</b>
+      ${data.itemId==='explore_nightmare' ? `<p>${text('challenge.enter')}</p>` : ''}
+      <p>${text(data.objective)}</p>
+    </section>` : '';
+  const questHtml = quest ? renderQuestInfo(data, item, quest, text, esc) : '';
   const rumorHtml = data.itemId==='explore_rumor' ? `
     <div class="rumor-text">${text('rumor.'+data.id)}</div>
     ${data.range ? `<div class="location-hint range-note"><b>${text('ui.rumorRange')}</b>${text('ui.rumorHint')}
-      <button type="button" id="seeRange">${text('ui.rumorFocus')}</button></div>` : ''}
-    ${siblings.length>1 ? `<div class="rumor-related"><b>${text('ui.rumorOthers')}</b>
-      ${siblings.map(m=>`<button type="button" data-related="${m.id}" ${m===data?'aria-current="true"':''}><small>${m.collected?'✓ ':''}${m.id}</small>${esc(LMark(m))}</button>`).join('')}</div>`:''}` : '';
+      <button type="button" id="seeRange">${text('ui.rumorFocus')}</button></div>` : ''}` : '';
+  const relatedPoints = data.indoor ? IndoorMap.overlappingPins(data) : quest ?
+    markersData.filter(m => (m.errand || m.anecdote) && !m.indoor &&
+      (m===data || !hideCollected || !m.collected) && Math.hypot(m.pos[0]-data.pos[0],m.pos[1]-data.pos[1]) < 44) : siblings;
+  const relatedHtml = relatedPoints.length>1 ? `<div class="rumor-related"><b>${text(data.indoor ? 'ui.indoorOverlaps' : quest ? 'quest.nearby' : 'ui.rumorOthers')}</b>
+      ${relatedPoints.map(m=>`<button type="button" data-related="${m.id}" ${m===data?'aria-current="true"':''}><small>${m.collected?'✓ ':''}${m.id}</small>${esc(LMark(m))}</button>`).join('')}</div>`:'';
   const locationHint = data.provisional || data.photoSoon ? `
     <div class="location-hint"><b>${text(data.provisional?'ui.checkPoint':'ui.photoSoon')}</b>
-      ${data.provisional?text('ui.checkHelp'):''}
+      ${data.gateReference ? text('ui.gateReference') : data.provisional && !indoorHint ? text('ui.checkHelp') : ''}
+      ${indoorHint ? `<strong>${esc(indoorHint)}</strong>` : ''}
       ${data.floorEstimate?`<strong>${text('ui.floorEstimate')}</strong>`:''}</div>` : '';
   detailContent.innerHTML = `
     <div class="detail-head${isCollected ? ' has-seal' : ''}">
@@ -123,10 +169,13 @@ function openDetailPanel(data, item) {
       ${isCollected ? waxSeal : ''}
       <div class="detail-rule" aria-hidden="true"></div>
     </div>
-    <div class="detail-desc">${text('dossier.district')} <strong>${esc(district)}</strong>${showCoords ? ` · ${text('dossier.coordinates')} <code>${coords.join(', ')}</code>` : ''}</div>
+    <div class="detail-desc">${text('dossier.district')} <strong>${esc(district)}${floorName ? ' · '+esc(floorName) : ''}</strong>${showCoords ? ` · ${text(coordLabel)} <code>${coords.join(', ')}</code>` : ''}</div>
 
     ${locationHint}
+    ${challengeHtml}
+    ${questHtml}
     ${rumorHtml}
+    ${relatedHtml}
     
     
     ${imageHtml}
@@ -144,7 +193,7 @@ function openDetailPanel(data, item) {
     <div class="detail-footer${isCollected ? ' is-collected' : ''}">
       <button type="button" class="detail-feedback" id="btnFeedback" title="${T('ui.feedbackTitle')}">${T('ui.feedback')}</button>
       <div class="detail-collect-toggle">
-        <span>${T('ui.collected')}</span>
+        <span>${T(quest?'errand.done':'ui.collected')}</span>
         <label class="switch">
           <input type="checkbox" id="btnCollect" ${isCollected ? 'checked' : ''}>
           <span class="slider"></span>
@@ -153,6 +202,12 @@ function openDetailPanel(data, item) {
     </div>
   `;
 
+  for (const button of detailContent.querySelectorAll('[data-quest-area]')) {
+    button.addEventListener('click',()=>{
+      closeDetailPanel();
+      focusQuestArea(data, quest.ranges[button.dataset.questArea]);
+    });
+  }
   byId('seeRange')?.addEventListener('click',()=>{
     closeDetailPanel();
     focusRange(data);
@@ -160,7 +215,8 @@ function openDetailPanel(data, item) {
   for (const button of detailContent.querySelectorAll('[data-related]')) {
     button.addEventListener('click',()=>{
       const other=markerRecords.get(button.dataset.related);
-      if (other) openDetailPanel(other.data,other.item);
+      if (other && quest && other.data !== data) visitMarker(other.data);
+      else if (other) openDetailPanel(other.data,other.item);
     });
   }
 
@@ -232,7 +288,10 @@ function openDetailPanel(data, item) {
        
        
       let feedbackPosition = data.range ? T('ui.rumorRange') : data.pos.join(', ');
-
+      if (data.indoor) {
+        const label = indoorHint || data.gateReference ? T(coordLabel) + ' ' : '';
+        feedbackPosition = floorName + ' · ' + label + coords.join(', ');
+      }
       const info = [
         T('ui.fbHeader', { game: T('game.name') }),
         T('ui.fbLineId',     { v: data.id }),

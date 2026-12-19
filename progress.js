@@ -85,7 +85,7 @@ function renderHistory() {
     const version = /^v[\d.]+$/.test(row.version) ? ' · '+row.version : '';
     label.textContent = T('save.'+row.reason)+version;
     const sub = document.createElement('small');
-    sub.textContent = date+' · '+T('save.count',{n:row.ids.length});
+    sub.textContent = date+' · '+T('save.count',{n:new Set(row.ids.map(savedPointId)).size});
     label.append(sub);
     const button = document.createElement('button');
     button.type = 'button';
@@ -117,6 +117,7 @@ function initSaveProtection() {
       const state = JSON.parse(raw||'[]');
       const notes = JSON.parse(rawNotes||'{}');
       if (!state || typeof state!=='object' || !notes || typeof notes!=='object' || Array.isArray(notes)) throw Error();
+      if (!Array.isArray(state)) migratePointKeys(state, true);
       const ids = Array.isArray(state) ? state : Object.keys(state).filter(k=>state[k]===true);
       if (ids.length || Object.keys(notes).length) canStamp=snapshot('upgrade',ids,notes,previous || '');
     } catch { canStamp=false; warnStorage(); }
@@ -153,16 +154,36 @@ function initSaveProtection() {
   renderHistory();
 }
 
+const savedPointAliases = new Map([
+  ['RR0103', 'RR0102'],
+  ['NT1201', 'PP1202'],
+  ['NT1202', 'PP1203']
+]);
+function savedPointId(id) {
+  return savedPointAliases.get(id) || id;
+}
+function migratePointKeys(values, isProgress = false) {
+  for (const [oldId, id] of savedPointAliases) {
+    if (values[oldId] === undefined) continue;
+     
+    if (values[id] === undefined || (isProgress && oldId === 'RR0103' && values[oldId] === true)) {
+      values[id] = values[oldId];
+    }
+    delete values[oldId];
+  }
+}
+
 function loadProgress() {
   try {
     const saved = storage.get(STORAGE_KEY_PROGRESS);
     if (!saved) return;
     const progress = JSON.parse(saved);  
     if (Array.isArray(progress)) {
-      const ids = new Set(progress);
+      const ids = new Set(progress.map(savedPointId));
       progressMarkers().forEach(m => { m.collected = ids.has(m.id); });
       return;
     }
+    migratePointKeys(progress, true);
     progressMarkers().forEach(m => {
       if (progress[m.id] !== undefined) {
         m.collected = progress[m.id];
@@ -214,6 +235,7 @@ function resetProgress() {
 function loadNotes() {
   try {
     const saved = JSON.parse(storage.get(STORAGE_KEY_NOTES, '{}'));
+    migratePointKeys(saved);
     progressMarkers().forEach(m => {
       if (typeof saved[m.id] === 'string') m.note = saved[m.id];
     });
@@ -235,8 +257,9 @@ function validateProgressFile(saved) {
   for (const [id, value] of Object.entries(saved)) {
     if (id === '__idScheme' || id === '__notes') continue;
     if (typeof value !== 'boolean') throw Error('invalid point progress');
-    if (known(id)) progress[id] = value;
+    if (known(savedPointId(id))) progress[id] = value;
   }
+  migratePointKeys(progress, true);
   if (!Object.keys(progress).length) throw Error('empty point progress');
   let notes = null;
   if (Object.prototype.hasOwnProperty.call(saved, '__notes')) {
@@ -244,8 +267,9 @@ function validateProgressFile(saved) {
     notes = {};
     for (const [id, value] of Object.entries(saved.__notes)) {
       if (typeof value !== 'string') throw Error('invalid point note');
-      if (known(id)) notes[id] = value;
+      if (known(savedPointId(id))) notes[id] = value;
     }
+    migratePointKeys(notes);
   }
   return {progress, notes, skipped:skipped.size};
 }
@@ -277,13 +301,13 @@ function restoreSnapshot(row) {
   for (const m of progressMarkers()) file[m.id]=false;
   for (const id of row.ids) {
     if (typeof id!=='string' || !/^[A-Z]+\d{4}$/.test(id)) return alert(T('ui.alertImportBad'));
-    file[id]=true;
+    file[savedPointId(id)]=true;
   }
   let state;
   try { state=validateProgressFile(file); }
   catch { return alert(T('ui.alertImportBad')); }
   if (row.ids.length && !Object.values(state.progress).some(Boolean)) return alert(T('ui.alertImportBad'));
-  if (confirm(T('save.confirmRestore',{n:row.ids.length}))) applySavedState(state,'restore');
+  if (confirm(T('save.confirmRestore',{n:new Set(row.ids.map(savedPointId)).size}))) applySavedState(state,'restore');
 }
 
 function importProgress(file) {
