@@ -301,6 +301,28 @@ function isMarkerShown(data, item, zoom = map.getZoom()) {
  
 const DUP_OFFSETS = [[0, 0], [16, 11], [-16, 11], [0, -16], [16, -11], [-16, -11]];
 
+function collectPoint(data) {
+  if (data.collected) return;
+  data.collected = true;
+  renderMarkers();
+  renderCategories();
+  return saveProgress();
+}
+
+// Handle the press before Leaflet or the browser starts middle-button scrolling.
+document.addEventListener('mousedown', e => {
+  if (e.button !== 1) return;
+  const pin = e.target.closest('.custom-marker[data-point], .id-pin[data-point]');
+  if (!pin) return;
+  const data = markerRecords.get(pin.dataset.point)?.data;
+  if (!data) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (pickingCoord || window.IndoorMap?.isPicking() || data.collected) return;
+  hideHoverCard();
+  if (collectPoint(data)) showToast(T('ui.collected') + ' · ' + data.id);
+}, true);
+
 function buildMarkers() {
   const posSeen = new Map();
   rumorGroups.clear();
