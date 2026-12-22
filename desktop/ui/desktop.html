@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>白银之城 · 随行地图</title>
+  <link rel="stylesheet" href="/companion.css">
+</head>
+<body class="desktop">
+<header id="sc-bar" class="sc">
+  <div class="sc-insignia">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.3"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M6 6l12 12M6 18l12-12" stroke-width="1.1"/><path d="M12 2.5l2.4 7.1 7.1 2.4-7.1 2.4-2.4 7.1-2.4-7.1L2.5 12l7.1-2.4z" fill="currentColor"/><circle cx="12" cy="12" r="1.9" fill="#242332"/></svg>
+    <h1>随行地图</h1>
+  </div>
+  <div id="sc-status" role="status"><span>正在打开地图</span><small></small></div>
+  <div class="sc-actions">
+    <label class="sc-select" title="自动推荐左侧已开启的资源。右键锁定的点位优先。">
+      <select id="sc-filter" aria-label="推荐资源">
+        <option value="selected">已选资源</option><option value="chest">宝箱</option>
+        <option value="gather">采集</option><option value="explore">探索</option>
+        <option value="collect">收藏品</option><option value="package">迷失包裹</option>
+        <option value="mail">邮筒</option><option value="supplies">宝箱与采集</option>
+        <option value="stories">差事与轶闻</option>
+      </select>
+    </label>
+    <label class="sc-select sc-range" title="进入提示半径并稳定定位后弹出资源卡，可以使用收录快捷键。按底图像素计算，不随缩放变化。">
+      <span><span>提示</span>半径</span>
+      <select id="sc-radius" aria-label="提示半径">
+        <option>20 px</option><option>30 px</option><option selected>45 px</option>
+        <option>70 px</option><option>100 px</option><option>150 px</option>
+      </select>
+    </label>
+    <i class="sc-separator"></i>
+    <button data-act="follow" title="自动跟随玩家位置" aria-pressed="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1l8 16.5-3-.3L12 7.5l-5 9.7-3 .3zM12 11l3.6 6.4Q13 18.3 12 23q-1-4.7-3.6-5.6z" fill="currentColor" stroke="none"/></svg>
+      自动跟随
+    </button>
+    <button data-act="center" title="回到定位" disabled>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>
+      <span>回到定位</span>
+    </button>
+    <button data-act="detail" title="查看最近点详情" disabled>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.2 10c0 5-7.2 12-7.2 12S4.8 15 4.8 10a7.2 7.2 0 1 1 14.4 0z"/><path d="M12 6.7l3.2 3.2-3.2 3.2-3.2-3.2z"/></svg>
+      <span>最近点</span>
+    </button>
+    <i class="sc-separator"></i>
+    <button data-act="collect" title="收录当前资源" disabled>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l10 10-10 10L2 12zM8 12l2.8 2.8 5.4-5.6"/></svg>
+      收录 <kbd></kbd>
+    </button>
+    <button data-act="undo" title="撤销最近一次快捷收录" disabled>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4L3 10l6 6m-6-6h11a6 6 0 0 1 6 6v3"/></svg>
+      <span>撤销</span> <kbd></kbd>
+    </button>
+    <button id="sc-settings" title="随行设置与快捷键" aria-label="随行设置" aria-expanded="false" aria-controls="sc-menu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m6 0h8M3 17h9m6 0h3"/><circle cx="10" cy="7" r="2.6"/><circle cx="15" cy="17" r="2.6"/></svg>
+      <span>随行设置</span>
+    </button>
+  </div>
+</header>
+<aside class="sc" id="sc-menu" hidden aria-label="随行设置">
+  <button data-act="auto_bind" aria-pressed="true">自动绑定白银之城<i></i></button>
+  <button data-act="connect">立即连接游戏</button>
+  <button data-act="detach">解除本次绑定</button>
+  <button id="sc-edit-display" aria-haspopup="dialog">
+    显示与提示<small id="sc-mode-badge"></small><span aria-hidden="true">›</span>
+  </button>
+  <button data-act="map_card" aria-pressed="false"><i></i><span>仅在随行地图显示资源卡<small>关闭时，资源卡浮在游戏画面上</small></span></button>
+  <button data-act="alt_click" aria-pressed="true"><i></i><span>游戏浮窗点图放大<small>按 Alt 调出鼠标，移入图片后点击</small></span></button>
+  <button id="sc-edit-keys">快捷键设置<span aria-hidden="true">›</span></button>
+  <button data-act="compatibility" aria-pressed="false" hidden><i></i><span>按键兼容模式<small></small></span></button>
+  <button id="sc-open-updates" aria-haspopup="dialog">地图更新<small></small><span aria-hidden="true">›</span></button>
+  <button id="sc-open-program" aria-haspopup="dialog" disabled>程序更新<small></small><span aria-hidden="true">›</span></button>
+  <button data-act="choose_map" aria-haspopup="dialog"><span>重新选择地图目录<small>选中含 index.html 的原版目录</small></span><span aria-hidden="true">›</span></button>
+  <button data-act="restart_reader" title="只重启定位进程，保留地图和绑定">重启定位</button>
+  <details>
+    <summary>使用说明</summary>
+    <p>右键未收录点可锁定，再次右键取消。收录或隐藏该点后恢复最近点追踪。</p>
+    <p>提示半径按底图像素计算，缩放地图不影响提示范围。仅在游戏位于前台时读取小地图。</p>
+    <p>单屏模式下，游戏里按住展开键查看周边，松开收起。可在「显示与提示」分别开关导航、地图与资源卡。</p>
+  </details>
+</aside>
+<dialog id="sc-updates" class="sc sc-dialog" aria-labelledby="sc-update-title">
+  <header>
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+      <path d="M3 11a9 9 0 0 1 15-6l3 3m0-6v6h-6m6 5a9 9 0 0 1-15 6l-3-3m0 6v-6h6"/>
+    </svg>
+    <h2 id="sc-update-title">地图更新</h2>
+    <button class="sc-close" aria-label="关闭地图更新">×</button>
+  </header>
+  <div class="sc-release">
+    <div><small>正在使用</small><strong id="sc-version"></strong></div>
+    <div><small>作者正式版</small><strong id="sc-latest"></strong></div>
+    <button data-act="check_map">检查更新</button>
+  </div>
+  <p id="sc-release-state" role="status"></p>
+  <progress id="sc-download" max="100" aria-label="地图下载进度" hidden></progress>
+  <div class="sc-toggles">
+    <label><span>启动时检查地图更新<small>每天最多一次，确认后才更新</small></span>
+      <input type="checkbox" role="switch" id="sc-auto-update" aria-label="启动时检查地图更新"></label>
+  </div>
+  <p id="sc-source-help">在线版按需缓存实机图、音乐和视频。换版会保留原目录和收录进度。</p>
+  <div class="sc-release-actions">
+    <button data-act="online_map" class="sc-done" hidden>使用在线版</button>
+    <button data-act="offline_map" hidden>下载完整包</button>
+    <button data-act="cancel_update" hidden>取消下载</button>
+  </div>
+  <footer>
+    <small id="sc-companion-version"></small>
+    <button data-act="previous_map" hidden>切回上一份地图</button>
+  </footer>
+</dialog>
+<dialog id="sc-program" class="sc sc-dialog" aria-labelledby="sc-program-title">
+  <header>
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+      <path d="M4 5h16v15H4zM4 9h16m-8 8v-6m-3 3 3-3 3 3"/>
+    </svg>
+    <h2 id="sc-program-title">程序更新</h2>
+    <button class="sc-close" aria-label="关闭程序更新">×</button>
+  </header>
+  <div class="sc-release">
+    <div><small>随行地图</small><strong id="sc-program-current"></strong></div>
+    <div><small>最新正式版</small><strong id="sc-program-latest"></strong></div>
+    <button id="sc-program-check" disabled>检查更新</button>
+  </div>
+  <p id="sc-program-state" role="status"></p>
+  <progress id="sc-program-progress" max="100" aria-label="程序下载进度" hidden></progress>
+  <section id="sc-program-log" hidden>
+    <h3>更新说明</h3>
+    <pre tabindex="0" aria-label="程序发布说明"></pre>
+  </section>
+  <div class="sc-program-source">
+    <label for="sc-program-repo">程序更新源</label>
+    <div id="sc-program-choices" hidden>
+      <select id="sc-program-sources" aria-label="切换已保存的更新源"></select>
+      <button id="sc-program-forget">移除</button>
+    </div>
+    <div>
+      <input id="sc-program-repo" type="text" maxlength="1024" spellcheck="false" autocomplete="off"
+        placeholder="GitHub 所有者/仓库名 或 HTTPS 清单地址" aria-describedby="sc-program-help">
+      <button id="sc-program-save" disabled>保存并检查</button>
+    </div>
+    <small id="sc-program-help">支持 GitHub 仓库和独立 HTTPS 站点的 latest.json。仅使用可信来源。</small>
+  </div>
+  <div class="sc-toggles">
+    <label><span>启动时检查程序更新<small>每天最多一次，确认后才下载并重启</small></span>
+      <input type="checkbox" role="switch" id="sc-program-auto" aria-label="启动时检查程序更新"></label>
+  </div>
+  <footer>
+    <small>地图资源仍由「地图更新」管理</small>
+    <button id="sc-program-cancel" hidden>取消下载</button>
+    <button id="sc-program-install" class="sc-done" hidden>下载并重启</button>
+    <button id="sc-program-done" class="sc-done">完成</button>
+  </footer>
+</dialog>
+<dialog id="sc-display" class="sc sc-dialog" aria-labelledby="sc-display-title">
+  <header>
+    <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+      <rect x="2" y="4" width="20" height="14" rx="2"/><path d="M7 21h10M12 18v3M8 14l4-7 4 7-4-2z"/>
+    </svg>
+    <h2 id="sc-display-title">显示与提示</h2>
+    <button class="sc-close" aria-label="关闭显示设置">×</button>
+  </header>
+  <div class="sc-modes" role="group" aria-label="显示模式">
+    <button data-mode="auto">自动识别</button>
+    <button data-mode="single">单屏</button>
+    <button data-mode="dual">双屏</button>
+  </div>
+  <p id="sc-display-info" role="status"></p>
+  <div class="sc-toggles">
+    <label><span>游戏常驻导航条<small>显示目标、转向和距离，超出提示半径也能看</small></span>
+      <input type="checkbox" role="switch" data-hint="bar" aria-label="游戏常驻导航条"></label>
+    <label><span>按住展开半透明地图<small id="sc-peek-hint"></small></span>
+      <input type="checkbox" role="switch" data-hint="peek" aria-label="按住展开半透明地图"></label>
+    <div class="sc-mini-setting">
+      <label for="sc-mini-enabled"><span>置顶小窗<small id="sc-mini-hint">游戏前台跟随，鼠标穿透</small></span></label>
+      <button id="sc-mini-edit" type="button" title="预览小窗，调整位置、尺寸、范围和不透明度">预览与调整</button>
+      <input type="checkbox" role="switch" id="sc-mini-enabled" aria-label="置顶小窗">
+    </div>
+    <label><span>附近资源卡<small>关闭后暂停快捷收录，仍可在原地图手动勾选</small></span>
+      <input type="checkbox" role="switch" data-hint="cards" aria-label="附近资源卡"></label>
+    <label><span>大地图方向条<small>随行地图顶部的朝向与转向提示</small></span>
+      <input type="checkbox" role="switch" data-hint="directions" aria-label="大地图方向条"></label>
+  </div>
+  <div class="sc-hud-options">
+    <label>导航位置<select data-hint="anchor">
+      <option value="minimap">小地图旁</option><option value="top">顶部居中</option><option value="bottom">底部居中</option>
+    </select></label>
+    <label title="仅影响导航条与按住展开的地图">不透明度<select data-hint="opacity">
+      <option value="60">60%</option><option value="75">75%</option><option value="85">85%</option><option value="95">95%</option>
+    </select></label>
+    <label>展开尺寸<select data-hint="size">
+      <option value="small">小</option><option value="medium">中</option><option value="large">大</option>
+    </select></label>
+    <label>地图范围<select data-hint="zoom">
+      <option value="close">近景</option><option value="normal">标准</option><option value="wide">远景</option>
+    </select></label>
+  </div>
+  <footer>
+    <button id="sc-peek-key">设置展开键</button>
+    <button class="sc-done">完成</button>
+  </footer>
+</dialog>
+<dialog id="sc-keyboard" class="sc sc-dialog" aria-labelledby="sc-key-title">
+  <header>
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+      <rect x="1" y="4" width="22" height="16" rx="3"/><path d="M4 9h2m2 0h2m2 0h2m2 0h3M4 12h3m2 0h2m2 0h2m2 0h3M7 16h10"/>
+    </svg>
+    <h2 id="sc-key-title">快捷键设置</h2>
+    <button id="sc-key-close" class="sc-close" aria-label="关闭快捷键设置">×</button>
+  </header>
+  <p>点击右侧键位，再按新组合。手动绑定为全局快捷键。</p>
+  <div id="sc-bindings"></div>
+  <p id="sc-key-status" role="status" aria-live="polite"></p>
+  <footer>
+    <button id="sc-key-reset" title="只恢复随行地图的键盘快捷键">恢复默认键位</button>
+    <button id="sc-key-done" class="sc-done">完成</button>
+  </footer>
+</dialog>
+<iframe id="atlas" title="Gucia Library 原版地图" allowfullscreen></iframe>
+<footer id="sc-foot" class="sc">
+  <button id="sc-update-tip" hidden aria-haspopup="dialog"></button>
+  <button id="sc-program-tip" hidden aria-haspopup="dialog"></button>
+  <span id="sc-near" title="右键未收录的点位可锁定，再次右键取消">请先在左侧开启需要提示的资源</span>
+  <button id="sc-photo-open" title="在随行地图里查看目标实机大图，按 Esc 关闭" hidden>
+    <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+      <rect x="2" y="3" width="16" height="14" rx="2"/><circle cx="7" cy="8" r="1.5"/><path d="m3 15 4-4 3 3 4-5 4 5"/>
+    </svg>看大图
+  </button>
+  <button id="sc-unlock" title="取消锁定，恢复最近点追踪" hidden>取消锁定</button>
+  <small id="sc-coordinates"></small>
+</footer>
+<script src="/card.js"></script>
+<script src="/keys.js"></script>
+<script src="/display.js"></script>
+<script src="/updates.js"></script>
+<script src="/program.js"></script>
+<script src="/ui.js"></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+/.venv/
+/target/
+/local/
+/lab/
+__pycache__/
+*.py[cod]
+*.log
+*.ini

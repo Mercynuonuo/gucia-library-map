@@ -1,0 +1,38 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8">
+<style>
+  body{margin:0;overflow:hidden;background:#0b0a0942;cursor:crosshair;user-select:none}
+  #guide{position:fixed;transform:translate(-50%,-50%);border-radius:50%;border:2px solid #ffebb0;
+     outline:1px solid #65492c;box-shadow:0 0 0 100vmax #0e131e45}
+  #guide:before{content:"";position:absolute;inset:50%;box-shadow:0 0 0 3px #ffebb0}
+  p{position:fixed;top:48%;width:100%;text-align:center;padding:18px 0;font:17px/1.8 "Microsoft YaHei UI";
+     color:#f5e1b4;background:#141925ed;border-block:1px solid #9c8256}
+</style></head><body><div id="guide"></div>
+<p>从玩家箭头的中心拖到小地图内圈边缘，松开保存<br>Esc 取消　　 R 恢复默认</p>
+<script>
+  const guide = document.getElementById('guide');
+  let center;
+  const send = data => window.ipc.postMessage(JSON.stringify(data));
+  function draw(x,y,r){
+    Object.assign(guide.style,{left:x+'px',top:y+'px',width:2*r+'px',height:2*r+'px'});
+  }
+  const scale = Math.min(innerWidth/2560,innerHeight/1440);
+  const saved = window.__calibration;
+  if(saved) draw(saved[0]*innerWidth,saved[1]*innerHeight,saved[2]*innerHeight/2);
+  else draw(255*scale,189*scale,108*scale);
+  onpointerdown = e => {
+    if(e.button===0){center=[e.clientX,e.clientY];e.target.setPointerCapture(e.pointerId);draw(...center,1);}
+  };
+  const radius = e => Math.hypot(e.clientX-center[0],e.clientY-center[1]);
+  onpointermove = e => {if(center) draw(...center,radius(e));};
+  onpointerup = e => {
+    if(!center) return;
+    const [x,y] = center, r = radius(e);
+    if(r*devicePixelRatio>=26 && 2*r<=innerHeight*.4 && r<=Math.min(x,y,innerWidth-x,innerHeight-y))
+      send({type:'calibrated',value:[x/innerWidth,y/innerHeight,2*r/innerHeight]});
+    center=null;
+  };
+  onkeydown=e=>{
+    if(e.key==='Escape') send({type:'cancel'});
+    if(e.code==='KeyR') send({type:'calibrated',value:null});
+  };
+</script></body></html>

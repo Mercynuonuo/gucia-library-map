@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>随行导航</title>
+  <link rel="stylesheet" href="/companion.css">
+  <link rel="stylesheet" href="/hud.css">
+</head>
+<body>
+  <main id="surface">
+  <header>
+    <svg class="dial" viewBox="-25 -25 50 50" fill="none" stroke="currentColor" aria-hidden="true">
+      <circle r="21" opacity=".7"/><path d="M0-25v7M0 18v7M-25 0h7M18 0h7" stroke-width="1.8"/>
+      <path id="turn" fill="currentColor" stroke="none" d="M0-16 11 9 0 4-11 9Z M0 8 3 11 0 15-3 11Z"/>
+      <path id="here" d="M0-11 11 0 0 11-11 0Z M0-5 5 0 0 5-5 0Z" fill-rule="evenodd" fill="currentColor"/>
+    </svg>
+    <div class="copy">
+      <div class="target"><strong></strong><small></small></div>
+      <span id="direction"></span>
+    </div>
+    <div class="distance"><b></b><span>px</span></div>
+  </header>
+  <section hidden>
+    <canvas></canvas>
+    <div id="loading">正在读取周边地图</div>
+    <div class="north" aria-label="上方为北">
+      <svg viewBox="-20 -20 40 40"><circle r="19"/><path d="M0 -14L8 12 0 7 -8 12Z"/></svg>北
+    </div>
+    <div class="scale"></div>
+  </section>
+  </main>
+  <script src="/hud.js"></script>
+  <script>if (window.__miniEditor) {
+    const css = document.createElement('link');
+    css.rel = 'stylesheet'; css.href = '/mini-editor.css';
+    const script = document.createElement('script');
+    script.src = '/mini-editor.js';
+    script.onerror = css.onerror = () => window.ipc.postMessage(JSON.stringify({type:'mini_result',value:null}));
+    css.onload = () => document.body.append(script);
+    document.head.append(css);
+  }</script>
+</body>
+</html>

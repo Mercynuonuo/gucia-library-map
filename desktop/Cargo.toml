@@ -1,0 +1,51 @@
+[package]
+name = "gucia-companion"
+description = "Optional Windows companion for the Gucia Library map"
+version = "0.1.1"
+edition = "2024"
+publish = false
+default-run = "gucia-companion"
+
+[features]
+portable = []
+
+[[bin]]
+name = "gucia-compat"
+path = "tools/compat.rs"
+
+[dependencies]
+anyhow = "1"
+flate2 = "1"
+global-hotkey = "0.8"
+percent-encoding = "2"
+png = "0.18"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tempfile = "3"
+tao = { version = "0.35", default-features = false, features = ["rwh_06"] }
+tray-icon = { version = "0.24", default-features = false }
+url = "2"
+wry = { version = "0.55", default-features = false, features = ["protocol","transparent"] }
+webview2-com = "0.38"
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_Memory",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Controls_Dialogs",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+windows = { version = "0.61", features = ["Win32_System_Com", "Win32_UI_Shell"] }
+
+[profile.release]
+strip = true
