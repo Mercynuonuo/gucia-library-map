@@ -76,6 +76,7 @@ See the Mulan PSL v1 for more details.
     });
     fallback.on('mouseover',()=>showHoverCard(rec.data,rec.item,fallback));
     fallback.on('mouseout remove',hideHoverCard);
+    fallback.on('add', () => { fallback.getElement().dataset.point = rec.data.id; });
     fallback.on('click',showDetail);
     const selectTarget = () => {
       const el = fallback.getElement();
@@ -232,10 +233,7 @@ See the Mulan PSL v1 for more details.
   byId('routeCollect').addEventListener('click',() => {
     if (!current) return;
     if (currentWasCollected) { advance(true); return; }
-    record(current[0]).data.collected = true;
-    renderMarkers();
-    renderCategories();
-    saveProgress();
+    collectPoint(record(current[0]).data);
   });
   document.addEventListener('sp:progresschange',() => {
     if (!route) return;
