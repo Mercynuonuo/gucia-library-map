@@ -1,0 +1,25 @@
+#pragma code_page(65001)
+1 ICON "compass.ico"
+1 VERSIONINFO
+ FILEVERSION @NUM@,0
+ PRODUCTVERSION @NUM@,0
+ FILEOS 0x40004
+ FILETYPE 0x1
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "080404B0"
+    BEGIN
+      VALUE "FileDescription", "@LABEL@\0"
+      VALUE "FileVersion", "@VERSION@\0"
+      VALUE "InternalName", "@BIN@\0"
+      VALUE "OriginalFilename", "@BIN@.exe\0"
+      VALUE "ProductName", "随行地图\0"
+      VALUE "ProductVersion", "@VERSION@\0"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x0804, 1200
+  END
+END

@@ -1,0 +1,32 @@
+/* Only the extra location layer lives over the map. Inherit its color tokens. */
+.silver-pin,.silver-nav {
+  white-space:nowrap; color:var(--gold-300); background:var(--paper-glass-strong);
+  font:600 14px/20px var(--font-sans); border:1px solid var(--copper-line-strong);
+  border-radius:var(--r-sm); box-shadow:var(--shadow-hud); pointer-events:none;
+  font-variant-numeric:tabular-nums;
+}
+.silver-pin {display:inline-block;padding:5px 12px}
+.silver-pin.silver-locked {border-color:var(--gold-400)}
+.silver-locked svg {width:15px;height:15px;vertical-align:-2px;margin-right:6px;
+  stroke:currentColor;stroke-width:1.5;fill:none;stroke-linecap:round}
+.silver-nav {position:absolute;top:66px;left:50%;transform:translateX(-50%);
+  isolation:isolate;z-index:690;display:flex;align-items:center;gap:14px;
+  padding:9px 18px;border-radius:var(--r-md)}
+.silver-nav[hidden],.silver-nav [hidden] {display:none}
+.silver-nav::before,.silver-nav::after {content:"";position:absolute;top:50%;
+  width:6px;height:6px;transform:translateY(-50%) rotate(45deg);
+  background:var(--paper-base);border:1px solid var(--gold-400)}
+.silver-nav::before {left:-5px}
+.silver-nav::after {right:-5px}
+.silver-nav span {display:flex;align-items:center;gap:7px}
+.silver-nav span:first-child {color:var(--ink-primary)}
+.silver-nav span+span {padding-left:14px;border-left:1px solid var(--copper-line-strong)}
+.silver-nav i {display:block;width:20px;height:20px}
+.silver-nav span+span i {width:16px;height:16px;background:currentColor;
+  clip-path:polygon(50% 0,96% 46%,64% 46%,64% 100%,36% 100%,36% 46%,4% 46%)}
+.silver-player {pointer-events:none !important}
+.silver-player svg {display:block;overflow:visible}
+@media(max-width:1080px) {
+  .silver-nav {gap:8px;padding:7px 12px}
+  .silver-nav span+span {padding-left:8px}
+}
