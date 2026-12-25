@@ -1,0 +1,26 @@
+/*!
+Copyright (c) 2026 Hyperlayer
+SPDX-License-Identifier: MulanPSL-1.0
+Gucia Library is licensed under the Mulan PSL v1.
+You can use this software according to the terms and conditions of the Mulan PSL v1.
+You may obtain a copy of Mulan PSL v1 at:
+    http://license.coscl.org.cn/MulanPSL
+THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+See the Mulan PSL v1 for more details.
+*/
+#fieldShortcut { touch-action:manipulation; flex:none; padding:0; }
+#fieldShortcut svg { width:18px; height:18px; }
+#fieldShortcut[aria-pressed=true] {
+  background:linear-gradient(145deg,#fbe6b6,#d0aa65); color:#30240f;
+  box-shadow:inset 0 0 0 1px #fff1c899, 0 0 7px #e3bc6745;
+}
+.field-quick .map-hover-card { visibility:hidden; pointer-events:none; }
+.custom-marker[data-point], .id-pin[data-point] { -webkit-touch-callout:none; }
+.field-holding { outline:2px solid #ffe4a6; border-radius:50%; }
+@media (prefers-reduced-motion:no-preference) {
+  .field-holding { animation:fieldHold .5s ease-in; }
+  @keyframes fieldHold { from { outline-offset:9px; outline-color:transparent; } to { outline-offset:1px; } }
+}
+@media (pointer:coarse), (max-width:768px), (max-height:520px) {
+  #fieldShortcut { width:36px; height:32px; }
+}

@@ -12,7 +12,7 @@
 
 在「设置 → 进度管理 → 本地历史备份」可恢复更新、导入、重置或恢复操作之前的进度和备注，最多保留 5 份。同一浏览器能读到原存档时才可自动备份。重新解压、更换网址或清理浏览器数据前，请先导出 JSON，保存在地图文件夹之外。导入会跳过已下线的点位，并保留文件中未包含的点位状态。
 
-在「探索 → 坊间流言」中查看流言清单。金色虚线框是参考范围，不代表精确位置或楼层。一个入口可能对应多条流言，每条均可单独勾选。
+开启「探索 → 坊间流言」，点击地图标记即可查看详情。金色虚线框是参考范围，不代表精确位置或楼层。同一范围内的流言可分别勾选。
 
 打开「设置 → 地图显示 → 只显示待确认点位」，可单独查找仍待核实的地面和下水道点位。点击「返回主地图」或启动路线指引即可退出。两个视图分别统计进度，导出时保存在同一份文件中。
 
@@ -30,7 +30,7 @@ After downloading the map, extract all the files and keep the folder structure i
 
 **Settings → Progress → Local backups** keeps up to five snapshots from before updates, imports, resets and restores when the browser can still read your save. Before extracting a new copy, changing sites or clearing browser data, export a JSON file outside the map folder. Imports skip retired IDs and leave locations not listed in the file unchanged.
 
-Look under **Exploration → Street Rumors** for the list. A dashed gold outline marks an approximate area, not an exact location or floor. Rumors that share an area can be checked off separately.
+Enable **Exploration → Street Rumors** and select a map marker to see the details. A dashed gold outline marks an approximate area, not an exact location or floor. Rumors that share an area can be checked off separately.
 
 Under **Settings → Map display**, enable **Show only unverified locations** to see unverified surface and sewer locations separately. Select **Back to main map** or start a route to return. Each view tracks its own progress. A single backup includes both.
 

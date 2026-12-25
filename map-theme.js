@@ -257,7 +257,7 @@ function updateGlobalProgress() {
   let total = 0;
   let collected = 0;
   markersData.forEach(m => {
-    if (!validItemIds.has(m.itemId)) return;
+    if (!countsForExploration(m) || !validItemIds.has(m.itemId)) return;
     total++;
     if (m.collected) collected++;
   });

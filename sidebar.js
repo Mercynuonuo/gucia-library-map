@@ -42,6 +42,7 @@ function syncCategoryVisibility(cat, div) {
   eye.setAttribute('aria-pressed',partial ? 'mixed' : String(count>0));
   if (cat.groups) return;
   div.querySelectorAll('.item-card').forEach(card=>{
+
     const visible = cat.items.find(item=>item.id === card.dataset.item).visible;
     card.classList.toggle('hidden', !visible);
     card.setAttribute('aria-pressed', String(visible));
@@ -62,9 +63,6 @@ function renderCategories() {
   const esc = SilverMap.escapeHTML;
   const container = categoryList;
   if (!container) return;
-  const lists = new Map(Array.from(container.querySelectorAll('.rumor-index'), el=>[
-    el.dataset.list, {open:el.open, regions:new Set(Array.from(el.querySelectorAll('details[open]'),r=>r.dataset.region))}
-  ]));
   container.innerHTML = '';
 
    
@@ -79,6 +77,7 @@ function renderCategories() {
     const row = stats.get(m.itemId) || {total:0, collected:0};
     row.total++; if (m.collected) row.collected++; stats.set(m.itemId, row);
   }
+  bookCatalog.countReward(stats);
   function categoryNode(cat, catIndex, nested=false) {
      
     const visibleCount = cat.items.filter(i => i.visible).length;
@@ -103,9 +102,9 @@ function renderCategories() {
     <path d="M120 4 V16 M132 7 V13 M144 7 V13" stroke="currentColor" stroke-width="0.6" opacity="0.45"/>
     <circle cx="156" cy="10" r="2" stroke="currentColor" stroke-width="0.7" opacity="0.6"/>
   </svg>
-      <div class="category-avatar">
+      ${nested ? '' : `<div class="category-avatar">
         <img class="category-icon-img" src="${esc(cat.icon)}" alt="">
-      </div>
+      </div>`}
       <div class="category-meta">
         <button type="button" class="category-name" aria-expanded="${!!cat.expanded}">${esc(LCat(cat))}</button>
         <span class="category-progress${catComplete ? ' complete' : ''}">${catCollected} / ${catTotal}</span>
@@ -183,7 +182,9 @@ function renderCategories() {
           </div>
           <div class="item-card-bar" aria-hidden="true">${progressFill(pct, catIndex * 1000 + itemIndex * 1530)}</div>
         `;
+
         card.addEventListener('click', () => {
+
           item.visible = !item.visible;
           saveItemVisibility();
           syncSidebarVisibility();
@@ -193,32 +194,6 @@ function renderCategories() {
         grid.appendChild(card);
       });
       div.appendChild(grid);
-      const entries = markersData.filter(m=>m.categoryId===cat.id && (m.errand || m.anecdote || m.itemId==='explore_rumor'));
-      if (entries.length) {
-        const saved=lists.get(cat.id);
-        const index = document.createElement('details');
-        index.className='rumor-index';
-        index.dataset.list=cat.id;
-        index.open=!!saved?.open;
-        const label = cat.id==='explore' ? 'ui.rumorList' : cat.id+'.list';
-        index.innerHTML=`<summary>${esc(T(label))} · ${entries.filter(m=>m.collected).length}/${entries.length}</summary>`;
-        for (const region of new Set(entries.map(regionOf))) {
-          const rows=entries.filter(m=>regionOf(m)===region);
-          const section=document.createElement('details');
-          section.dataset.region=region;
-          section.open=!!saved?.regions.has(region);
-          const achievement=rows[0].errand?.achievement;
-          section.innerHTML=`<summary>${esc(LRegion(region))} · ${rows.filter(m=>m.collected).length}/${rows.length}${achievement?`<span>${esc(T(achievement))}</span>`:''}</summary>`+
-            rows.filter(m=>!hideCollected||!m.collected).map(m=>
-              `<button type="button" data-rm="${m.id}"><small>${m.collected?'✓ ':''}${m.id}</small>${esc(LMark(m))}</button>`).join('');
-          index.append(section);
-        }
-        index.addEventListener('click',e=>{
-          const btn=e.target.closest('[data-rm]');
-          if (btn) visitMarker(markerRecords.get(btn.dataset.rm).data);
-        });
-        div.append(index);
-      }
     }
 
     return div;
@@ -232,7 +207,7 @@ function renderCategories() {
  
 function findItemOfMarker(data) {
   const rec = markerRecords.get(data.id);
-  return rec ? rec.item : null;
+  return rec ? bookCatalog.activeItem(data,rec.item) : null;
 }
 
 function visitMarker(data) {
@@ -279,20 +254,22 @@ function bindSearch() {
         }
       }
     }
-    const searchable = markersData;
+    let searchable = markersData;
+
     const exact = searchable.find(m => m.id.toLowerCase() === q) ||
       searchable.find(m => (m.errand || m.anecdote) && (LMark(m).toLowerCase()===q || m.title.toLowerCase()===q));
     const matches = searchable.filter(m => {
       if (m===exact) return false;
       const fields=[m.id,m.name,LMark(m),regionOf(m),LRegion(regionOf(m))];
+      bookCatalog.addSearchFields(m, fields);
       if (m.objective) fields.push(T('item.'+m.itemId), m.title, T(m.objective));
       if (m.itemId==='explore_rumor') fields.push(T('item.explore_rumor'),T('rumor.'+m.id), ...m.rewards.map(r=>LReward(r.name)));
       const quest=m.errand || m.anecdote;
       if (quest) {
-        const {achievement,first,entry,previous,otherRegion,role,gate,hint,steps=[],notes=[]}=quest;
+        const {achievement,first,entry,previous,achievementRegion,role,gate,hint,location,steps=[],notes=[]}=quest;
         fields.push(m.title,T('cat.quest'),T('cat.'+m.categoryId),T('item.'+m.itemId),
-          ...[achievement,first,entry,previous,role,gate,hint,...steps,...notes].filter(Boolean).map(k=>T(k)));
-        if (otherRegion) fields.push(LRegion(otherRegion));
+          ...[achievement,first,entry,previous,role,gate,hint,location,...steps,...notes].filter(Boolean).map(k=>T(k)));
+        if (achievementRegion) fields.push(LRegion(achievementRegion));
       }
       return fields.some(v=>String(v).toLowerCase().includes(q));
     }).slice(0,exact?49:50);
@@ -303,11 +280,16 @@ function bindSearch() {
       '<span class="search-result-id">'+esc(e.id)+'</span></div>').join('');
     searchResults.innerHTML = entries.length || matches.length
       ? entryRows + matches.slice(0,50-entries.length).map(m => {
-          const item = findItemOfMarker(m);
+          let item = findItemOfMarker(m);
+
           const icon = (item && item.icon && (item.icon.startsWith('./') || item.icon.startsWith('http')))
             ? `<img src="${esc(item.icon)}" alt="">`
             : '<span class="search-result-emoji">📍</span>';
           const tag = m.indoor ? '<em class="sr-indoor">' + T('ui.indoorBadge') + '</em>' : '';
+          const title = bookCatalog.titleOf(m);
+          let suffix = tag;
+
+          if (title) return `<div class="search-result-item${m.collected ? ' collected' : ''}" data-id="${esc(m.id)}">${icon}<span>${esc(title)}${m.id==='SF0302'?'':' · '+esc(LRegion(regionOf(m)))}${suffix}</span><span class="search-result-id">${esc(m.id)}</span></div>`;
           return `<div class="search-result-item${m.collected ? ' collected' : ''}" data-id="${esc(m.id)}">${icon}<span>${esc(m.objective || m.errand || m.anecdote ? LMark(m)+' · '+LRegion(regionOf(m)) : LMark(m))}${tag}</span><span class="search-result-id">${esc(m.id)}</span></div>`;
         }).join('')
       : '<div class="search-result-empty">' + T('ui.searchEmpty') + '</div>';
@@ -323,10 +305,11 @@ function bindSearch() {
           IndoorMap.open(el.dataset.entry, undefined, el.dataset.id);
           return;
         }
-        const data = markersData.find(m => m.id === el.dataset.id);
+        const data = searchable.find(m => m.id === el.dataset.id);
         if (!data) return;
         searchInput.value = '';
         searchResults.classList.remove('active');
+
         visitMarker(data);
       });
     });

@@ -19,17 +19,17 @@ function flashCopyResult(btn, ok) {
 }
 
 function renderQuestInfo(data, item, quest, text, esc) {
-  const {achievement,needed,otherRegion,entry,first,role,gate,hint,steps=[],notes=[],ranges=[]} = quest;
+  const {achievement,needed,achievementRegion,entry,first,role,gate,hint,location,steps=[],notes=[],ranges=[]} = quest;
   const target = entry ? text('errand.entrance',{place:T(entry)})
+    : location ? text(location)
     : data.itemId==='anecdote_guide' ? text('quest.surface')
     : data.itemId==='anecdote_arrival' ? text('quest.arrivalHint')
-    : data.itemId==='anecdote_talk' ? text('quest.reference')
+    : data.itemId==='anecdote_talk' ? text(data.image && data.image!==PLACEHOLDER_IMAGE ? 'errand.hint.errand_talk' : 'quest.reference')
     : text('errand.hint.'+data.itemId);
   const areaLabel = ranges.length>1 ? 'quest.sequence' : data.itemId==='errand_follow' ? 'quest.previousArea' : 'quest.area';
   return `<section class="location-hint quest-info">
       <b>${esc(LItem(item))}${role ? ' · '+text(role) : ''}</b>
       <p>${target}</p>
-      ${otherRegion ? `<p>${text('errand.regionNote',{region:LRegion(otherRegion)})}</p>` : ''}
       ${first ? `<p class="quest-objective">${text('errand.objective')} · ${text(first)}</p>` : ''}
       ${ranges.length ? `<div class="quest-areas">${ranges.map((_,i)=>
         `<button type="button" data-quest-area="${i}">${text(areaLabel,{n:i+1})}</button>`).join('')}</div>` : ''}
@@ -41,18 +41,31 @@ function renderQuestInfo(data, item, quest, text, esc) {
         ${notes.map(k=>`<p class="quest-note">${text(k)}</p>`).join('')}
       </div>
       ${achievement ? `<div class="quest-gate"><b>${text('errand.achievement')} · ${text(achievement)}</b>
+        ${achievementRegion ? `<p>${text('errand.regionNote',{region:LRegion(achievementRegion)})}</p>` : ''}
         ${needed ? `<p>${text('quest.achievement',{n:needed})}</p>` : ''}</div>` : ''}
     </section>`;
 }
 
+ 
+const fineChestSafes = new Set([
+  'SF0001', 'SF0002', 'SF0101', 'SF0103', 'SF0203', 'SF0205', 'SF0207', 'SF0208',
+  'SF0301', 'SF0401', 'SF0403', 'SF0502', 'SF0503', 'SF0601', 'SF0602', 'SF0603',
+  'SF0605', 'SF0606', 'SF0702', 'SF0703', 'SF0706', 'SF0801', 'SF0802', 'SF0901',
+  'SF0902', 'SF0903', 'SF0904', 'SF0905', 'SF1001', 'SF1101', 'SF1102', 'SF1105',
+  'SF1106', 'SF1205'
+]);
+
 function openDetailPanel(data, item) {
   hideHoverCard();
-  if (data.id !== selectedId && (data.errand || data.anecdote)) detailPanel.scrollTop = 0;
   if (!data.range) clearRange();
   const isCollected = data.collected;
   const quest = data.errand || data.anecdote;
   const esc = SilverMap.escapeHTML;
   const text = (key, vars) => esc(T(key, vars));
+  let dossierLine = `ARCHIVE · ${esc(data.id)}`;
+  if (data.itemId === 'chest_safe' && fineChestSafes.has(data.id)) {
+    dossierLine = `${esc(data.id)} <span class="detail-progress">${text('ui.fineChestProgress')}</span>`;
+  }
   const rawNote = (data.note || '').trim();
   const isGuide = data.note === originalNotes.get(data.id);
   const sharedHint = !!rawNote && data.rewardNote === rawNote;
@@ -63,7 +76,8 @@ function openDetailPanel(data, item) {
   const coords = data.indoor ? [data.indoor.x, data.indoor.y] : [data.pos[1], data.pos[0]];
   const floorName = data.indoor ? T('ui.floorB' + data.indoor.f.slice(-1)) : '';
   const indoorHint = data.indoor?.bounds ? T('ui.indoorBounds') : data.indoor?.approximate ? T('ui.indoorNearby') : '';
-  const coordLabel = indoorHint || data.gateReference ? 'ui.indoorRefCoords' : 'dossier.coordinates';
+  let coordLabel = indoorHint || data.gateReference ? 'ui.indoorRefCoords' : 'dossier.coordinates';
+
   const showCoords = !data.range && coords.every(Number.isFinite);
   const statusLabel = () => data.collected ? uiExtra('archived') : T('dossier.inProgress');
   const waxSeal = `<div class="detail-wax-seal" aria-hidden="true"><div class="wax-seal-body"><div class="wax-seal-zh">${esc(uiExtra('archived'))}</div>${LANGCUR() === 'en' ? '' : '<div class="wax-seal-en">ARCHIVED</div>'}</div></div>`;
@@ -164,8 +178,8 @@ function openDetailPanel(data, item) {
       ${data.floorEstimate?`<strong>${text('ui.floorEstimate')}</strong>`:''}</div>` : '';
   detailContent.innerHTML = `
     <div class="detail-head${isCollected ? ' has-seal' : ''}">
-      <div class="detail-dossier-id">ARCHIVE · ${esc(data.id)}</div>
-      <h2 class="detail-title">${esc(data.title ? LMark(data) : LItem(item))}</h2>
+      <div class="detail-dossier-id">${dossierLine}</div>
+      <h2 class="detail-title">${esc(data.title || data.itemId==='catalog_book' || data.itemId==='catalog_scraps' ? LMark(data) : LItem(item))}</h2>
       ${isCollected ? waxSeal : ''}
       <div class="detail-rule" aria-hidden="true"></div>
     </div>
@@ -202,6 +216,8 @@ function openDetailPanel(data, item) {
     </div>
   `;
 
+  bookCatalog.describe(data, detailContent);
+
   for (const button of detailContent.querySelectorAll('[data-quest-area]')) {
     button.addEventListener('click',()=>{
       closeDetailPanel();
@@ -231,8 +247,10 @@ function openDetailPanel(data, item) {
   const btnNextUncollected = document.getElementById('btnNextUncollected');
   if (btnNextUncollected) {
     btnNextUncollected.addEventListener('click', () => {
+      const filter = findItemOfMarker(data) || item;
+      const sameType = m=>bookCatalog.matchesItem(m,filter);
       const candidates = markersData.filter(m =>
-        availableOnMap(m) && !m.range && !m.indoor && !m.collected && m.id !== data.id && m.itemId === data.itemId
+        availableOnMap(m) && (!m.range || m.catalog) && !m.indoor && !m.collected && m.id !== data.id && sameType(m)
       );
       if (!candidates.length) {
         showToast(uiExtra('allSubCollected'));
@@ -246,13 +264,13 @@ function openDetailPanel(data, item) {
         if (d < bestDist) { bestDist = d; best = m; }
       });
        
-      if (item && !item.visible) {
-        item.visible = true;
+      if (filter && !filter.visible) {
+        filter.visible = true;
         saveItemVisibility();
         renderCategories();
         renderMarkers();
       }
-      map.flyTo(best.pos, Math.max(map.getZoom(), 0), { duration: 0.6 });
+      if (!best.range) map.flyTo(best.pos, Math.max(map.getZoom(), 0), { duration: 0.6 });
       openDetailPanel(best, findItemOfMarker(best) || item);
     });
   }
@@ -287,7 +305,7 @@ function openDetailPanel(data, item) {
     btnFeedback.addEventListener('click', () => {
        
        
-      let feedbackPosition = data.range ? T('ui.rumorRange') : data.pos.join(', ');
+      let feedbackPosition = data.range ? T('ui.rumorRange') : coords.join(', ');
       if (data.indoor) {
         const label = indoorHint || data.gateReference ? T(coordLabel) + ' ' : '';
         feedbackPosition = floorName + ' · ' + label + coords.join(', ');

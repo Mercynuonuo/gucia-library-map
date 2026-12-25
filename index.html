@@ -22,7 +22,10 @@ See the Mulan PSL v1 for more details.
   <link rel="stylesheet" href="./style.css?v=9335ac50a93698fa">
   <link rel="stylesheet" href="./map-theme.css?v=f843927edf24737a">
   <link rel="stylesheet" href="./map-theme-bridge.css?v=b255b14e38f107a5">
-  <link rel="stylesheet" href="./refined.css?v=00340da51dd88d83">
+  <link rel="stylesheet" href="./refined.css?v=ffd2b523ed7d1dcd">
+  <link rel="stylesheet" href="./reading.css?v=bb38dde01f1de3e1">
+  <link rel="stylesheet" href="./collection.css?v=ff8310a7f3cab8ee">
+  <link rel="stylesheet" href="./catalog.css?v=22958416ace0236b">
   <script>try{if(localStorage.getItem('sp_theme')==='parchment')document.documentElement.setAttribute('data-theme','parchment');}catch(e){}</script>
 </head>
 <body>
@@ -234,6 +237,9 @@ See the Mulan PSL v1 for more details.
           <img src="./assets/icons/icon_character_head_1016.png" width="26" height="26" alt="" draggable="false">
           <span data-i18n="support.title">支持我们</span>
         </button>
+        <button class="zoom-btn" id="fieldShortcut" type="button" aria-pressed="false" data-i18n-title="field.quickHint">
+          <svg class="ui-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 12 4 4L21 4M21 12v6q0 3-3 3H6q-3 0-3-3V6q0-3 3-3h9"/></svg>
+        </button>
         <button class="zoom-btn" id="zoomOut" data-i18n-title="ui.zoomOut" type="button" title="缩小" aria-label="缩小">
           <svg class="ui-ic ui-ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>
         </button>
@@ -264,7 +270,7 @@ See the Mulan PSL v1 for more details.
 
       <section class="gramophone" id="musicPlayer" aria-labelledby="musicHeading">
       <div class="gram-dock" id="musicDock">
-        <button id="musicOpen" type="button" aria-controls="musicPanel" aria-expanded="false" data-i18n-title="ui.musicPlayer">
+        <button id="musicOpen" type="button" aria-controls="musicPanel" aria-expanded="false">
           <span class="gram-vinyl" aria-hidden="true"></span>
           <span class="gram-caption">
             <span class="gram-eyebrow"><span data-i18n="ui.musicPlayer"></span><i class="gram-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></i></span>
@@ -280,16 +286,20 @@ See the Mulan PSL v1 for more details.
             <div class="gram-eyebrow"><span id="musicHeading" data-i18n="ui.musicPlayer"></span><span id="musicNumber" aria-hidden="true"></span></div>
             <label class="gram-select">
               <span class="gram-sr" id="musicTrackLabel" data-i18n="ui.musicTrack"></span>
+              <span id="musicSelection" aria-hidden="true"></span>
               <select id="musicTrack" aria-labelledby="musicTrackLabel">
             <option value="firefly-waltz" data-i18n="ui.musicFirefly"></option>
             <option value="onward-after-the-wind" data-i18n="ui.musicOnward"></option>
             <option value="one-step-ahead" data-i18n="ui.musicDetective"></option>
+            <option value="the-missing-platform" data-i18n="ui.musicPlatform" data-note="ui.musicPlatformNote"></option>
+            <option value="the-missing-platform-organ" data-i18n="ui.musicOrgan" data-note="ui.musicOrganNote"></option>
           </select>
               <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
             </label>
           </div>
           <button type="button" id="musicClose" class="gram-key" data-i18n-title="ui.musicCollapse"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
         </header>
+        <p class="gram-note" id="musicNote" hidden></p>
         <div class="gram-time">
           <span id="musicNow">0:00</span>
           <input id="musicSeek" type="range" min="0" max="0" step="0.1" value="0" disabled data-i18n-title="ui.musicSeek">
@@ -330,7 +340,6 @@ See the Mulan PSL v1 for more details.
           <span data-i18n="support.afdian">前往爱发电支持</span>
           <span aria-hidden="true">↗</span>
         </a>
-        <small class="gl-credit-79c6237b098f" data-i18n="ui.creditShort"></small>
       </dialog>
       
       <div class="map-hover-card" id="mapHoverCard" aria-hidden="true"></div>
@@ -473,26 +482,31 @@ See the Mulan PSL v1 for more details.
     <p id="freeSource" data-i18n="free.source"></p>
     <a class="support-charge" target="_blank" rel="noopener noreferrer" data-i18n="free.link"></a>
     <button type="button" class="btn-import" data-i18n="free.back">进入地图</button>
+        <small class="gl-credit-f170a67e3e24" data-i18n="ui.creditShort"></small>
   </dialog>
 
   <script src="./assets/vendor/leaflet/leaflet.js?v=dc71f8a6880bc3ca"></script>
-  <script src="./i18n-data.js?v=5f12340838fed299"></script>
+  <script src="./i18n-data.js?v=74e174e88185de2d"></script>
   <script src="./app-utils.js?v=49df641382f98625"></script>
-  <script src="./i18n.js?v=6e637590f23e1e4b"></script>
-  <script src="./data.js?v=d2c6c21e001e3fef"></script>
-  <script src="./indoor-data.js?v=95d0447b93536c1b"></script>
-  <script>window.APP_VERSION = 'v1.0.2 · 2026-12-18';</script>
-  <script src="./onboarding.js?v=d0c5ab182e7154ec"></script>
-  <script src="./map-theme.js?v=1203294bbdbce236"></script>
-  <script src="./detail.js?v=0148161bb70d9dd3"></script>
-  <script src="./sidebar.js?v=5792b9f2c00eeedc"></script>
-  <script src="./progress.js?v=b9193cfe0f0b3d99"></script>
-  <script src="./main.js?v=00a3a63151787af2"></script>
-  <script src="./indoor.js?v=79a63a2acfa8336f"></script>
-  <script src="./surface-routes.js?v=9b76131f0a40a030"></script>
+  <script src="./i18n.js?v=8ae506880bb1fc8d"></script>
+  <script src="./data.js?v=9dbe5574b7fd8d50"></script>
+  <script src="./catalog.js?v=8cf5066482e46f8f"></script>
+  <script src="./indoor-data.js?v=d1ca487ee36583da"></script>
+  <script>window.APP_VERSION = 'v1.0.3 · 2026-12-25';</script>
+  <script src="./onboarding.js?v=7176bd1c9fc5972c"></script>
+  <script src="./map-theme.js?v=0ade5a7084e7e2c9"></script>
+  <script src="./detail.js?v=d6fb8847e2de32dc"></script>
+  <script src="./sidebar.js?v=5efd53f88240877c"></script>
+  <script src="./progress.js?v=35dc8ecdbf1bd328"></script>
+  <script src="./main.js?v=e0d88a4747a75f54"></script>
+  <script src="./indoor.js?v=05e51afe00abc0c4"></script>
+  <script src="./surface-routes.js?v=60367c60eff7d8f5"></script>
   <script src="./route-order.js?v=e23c014b38604dee"></script>
   <script src="./firefly-v4.js?v=1f66d4f9b0acad19"></script>
-  <script src="./refined.js?v=b425cc1d85f9d318"></script>
+  <script src="./refined.js?v=7b0f7418e48e9aa0"></script>
   <script src="./route.js?v=7a9d748c737938ab"></script>
+  <script src="./reading.js?v=71359fe1a68db208"></script>
+  <script src="./collection-input.js?v=67497e917bc38852"></script>
+  <script src="./collection.js?v=e031e4b8666a478e"></script>
 </body>
 </html>

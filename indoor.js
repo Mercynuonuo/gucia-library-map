@@ -197,8 +197,7 @@ See the Mulan PSL v1 for more details.
     all.forEach(m => {
       const item = findItemOfMarker(m);
       if (!item || !availableOnMap(m)) return;
-      if (item.visible === false) return;           
-      if (hideCollected && m.collected) return;
+      if (!item.visible || hiddenByProgress(m)) return;
 
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -217,7 +216,10 @@ See the Mulan PSL v1 for more details.
       } else {
         btn.textContent = item.icon || '📍';
       }
-      btn.addEventListener('click', ev => { ev.stopPropagation(); openDetailPanel(m, item); });
+      btn.addEventListener('click', ev => {
+        ev.stopPropagation();
+        if (!window.QuickMark?.press(m)) openDetailPanel(m, item);
+      });
       pinsEl.appendChild(btn);
       shown++;
     });
@@ -312,7 +314,7 @@ See the Mulan PSL v1 for more details.
           T('ui.fbHeader', { game: T('game.name') }),
           ...(e.id ? [T('ui.fbLineId', { v: e.id })] : []),
           T('ui.fbLineName', { v: sceneName(sc) + ' · ' + T('ui.indoorEntry') }),
-          T('ui.fbLineCoord', { v: e.pos[0] + ', ' + e.pos[1] }),
+          T('ui.fbLineCoord', { v: e.pos[1] + ', ' + e.pos[0] }),
           '',
           T('ui.fbProblemType')
         ].join('\n');
@@ -427,8 +429,12 @@ See the Mulan PSL v1 for more details.
     if (!suppressClick) return;
     const after=gesture(); transformAt(before,after,before.span>0 && after.span>0 ? after.span/before.span : 1);
   });
-  for (const event of ['pointerup','pointercancel','lostpointercapture']) stage.addEventListener(event,e=>pointers.delete(e.pointerId));
-  stage.addEventListener('dblclick', () => fit());
+   
+  for (const event of ['pointerup','pointercancel','lostpointercapture']) {
+    window.addEventListener(event,e=>pointers.delete(e.pointerId),true);
+  }
+  window.addEventListener('blur',()=>pointers.clear());
+  stage.addEventListener('dblclick', fit);
 
   floorsEl.addEventListener('click', e => {
     const b = e.target.closest('.id-floor');

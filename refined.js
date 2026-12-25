@@ -66,6 +66,7 @@ See the Mulan PSL v1 for more details.
     SilverMap.storage.set('sp_sound', toggle.checked ? '1' : '0');
     if (toggle.checked) play('tick');
   });
+  document.addEventListener('sp:fieldmark', event => play(event.detail ? 'seal' : 'tick'));
   document.addEventListener('change', event => {
     if (event.target.id === 'btnCollect') play(event.target.checked ? 'seal' : 'tick');
   }, true);
@@ -73,6 +74,7 @@ See the Mulan PSL v1 for more details.
     if (!toggle.checked) return;
     const control = event.target.closest?.('button, summary, .custom-marker, .category-header, .region-row, .search-result-item');
     if (!control || control.disabled) return;
+    if (document.body.classList.contains('field-quick') && control.matches('.custom-marker, .id-pin')) return;
     if (control.matches('.brass-lock-box')) play('lock');
     else if (control.id === 'routeCollect' && control.textContent === T('route.collect')) play('seal');
     else play('tick');
@@ -113,7 +115,11 @@ See the Mulan PSL v1 for more details.
     track.value = tracks.includes(lastTrack) ? lastTrack : tracks[0];
     startFromSelection();
   }
-  let ready = false, playAttempt = 0;
+   
+  const mobile = navigator.userAgentData?.mobile ||
+    /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  let ready = false, playAttempt = 0, pageAway = false, resumePending = false;
   const clock = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
   const icons = ['M7 4v16l13-8Z', 'M6 5h4v14H6zm8 0h4v14h-4z'];
   function label(el, key) {
@@ -130,8 +136,15 @@ See the Mulan PSL v1 for more details.
     quick.innerHTML = byId('musicIcon').innerHTML = icon;
   }
   function updateTitle() {
-    const title = track.selectedOptions[0].textContent;
-    byId('musicTitle').textContent = track.title = title;
+     
+    const title = T(track.selectedOptions[0].dataset.i18n);
+    byId('musicSelection').textContent = byId('musicTitle').textContent = track.title = title;
+    const note = byId('musicNote');
+    const noteKey = track.selectedOptions[0].dataset.note;
+    note.textContent = noteKey ? T(noteKey) : '';
+    note.hidden = !noteKey;
+    if (note.hidden) track.removeAttribute('aria-describedby');
+    else track.setAttribute('aria-describedby', note.id);
     open.title = T('ui.musicPlayer') + ' · ' + title;
     open.setAttribute('aria-label', open.title);
     byId('musicNumber').textContent = [track.selectedIndex + 1, track.length].map(n => String(n).padStart(2,'0')).join(' / ');
@@ -202,18 +215,25 @@ See the Mulan PSL v1 for more details.
     updatePlay();
     showToast(T('ui.musicFailed'));
   }
+  function suspend() {
+    if (!music.paused) {
+      resumePending = true;
+      music.pause();
+    }
+  }
   function sync() {
     const attempt = ++playAttempt;
     document.removeEventListener('click', sync, true);
     document.removeEventListener('keydown', sync, true);
-    if (!ready || document.hidden || !toggle.checked) {
+    resumePending = ready && toggle.checked && (pageAway || (mobile && document.hidden));
+    if (!ready || !toggle.checked || resumePending) {
       music.pause();
       return;
     }
     if (!music.paused) return;
     if (music.error) music.load();
     music.play().catch(error => {
-      if (attempt !== playAttempt || error.name === 'AbortError' || !ready || document.hidden || !toggle.checked) return;
+      if (attempt !== playAttempt || error.name === 'AbortError' || !ready || !toggle.checked) return;
       if (error.name !== 'NotAllowedError') return failed();
       document.addEventListener('click', sync, true);
       document.addEventListener('keydown', sync, true);
@@ -280,9 +300,13 @@ See the Mulan PSL v1 for more details.
   document.addEventListener('sp:langchange', translate);
   document.addEventListener('sp:introstart', () => { ready = false; setOpen(false); sync(); });
   document.addEventListener('sp:introready', () => { ready = true; sync(); });
-  document.addEventListener('visibilitychange', sync);
-  window.addEventListener('pagehide', () => music.pause());
-  window.addEventListener('pageshow', sync);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      if (mobile) suspend();
+    } else if (resumePending) sync();
+  });
+  window.addEventListener('pagehide', () => { pageAway = true; suspend(); });
+  window.addEventListener('pageshow', () => { pageAway = false; if (resumePending) sync(); });
   selectTrack();
   translate();
 })();
@@ -316,10 +340,10 @@ function spawnRefinedSparks(x, y, boost = 1) {
 
  
 (() => {
-  const totals = new Map();
+  let totals = Object.create(null);
   function percentage(name) {
-    const row = totals.get(name);
-    return row ? Math.round(row.done * 100 / row.total) : 0;
+    const row = totals[name];
+    return row?.total ? Math.round(row.collected * 100 / row.total) : 0;
   }
   function contains(points, lat, lng) {
     let inside = false;
@@ -349,13 +373,7 @@ function spawnRefinedSparks(x, y, boost = 1) {
     updateDistrict();
   }
   function updateCounts() {
-    totals.clear();
-    for (const m of markersData) {
-      if (m.indoor) continue;
-      const name = regionOf(m), row = totals.get(name) || {done:0,total:0};
-      row.total++; if (m.collected) row.done++;
-      totals.set(name,row);
-    }
+    totals = regionProgressStats().stats;
     updatePlaques();
   }
   map.on('moveend resize',updateDistrict);

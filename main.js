@@ -234,10 +234,12 @@ byId('exitProvisional').addEventListener('click',()=>setProvisionalView(false));
 const rumorGroups = new Map();
 let activeRange = null;
 function rumorSiblings(m) {
+  if (m.catalog) return [m];
   return m.range ? rumorGroups.get(m.range.join(',')) || [] : [];
 }
 function rangeLead(m) {
-  return rumorSiblings(m).find(p=>!p.collected) || rumorSiblings(m)[0];
+  const group = rumorSiblings(m);
+  return group.find(p=>!p.collected) || group[0];
 }
 function clearRange() {
   if (activeRange) activeRange.layer.remove();
@@ -259,8 +261,11 @@ function focusRange(m, fit = true) {
   if (!m.range) return;
   if (indoorOpen) IndoorMap.close();
   clearRange();
-  const layer = L.rectangle(m.range,{interactive:false,weight:2,color:'#ffe2a0',dashArray:'6 5',
-    fillColor:'#e4ae54',fillOpacity:0.18,className:'rumor-area'}).addTo(map);
+  const options = {interactive:false,weight:2,color:'#ffe2a0',dashArray:'6 5',
+    fillColor:'#e4ae54',fillOpacity:0.18,className:'rumor-area'};
+  const layer = (
+    m.catalog?.radius ? L.circle(m.pos,{...options,radius:m.catalog.radius}) :
+    L.rectangle(m.range, options)).addTo(map);
   activeRange = {data:m,layer};
   markRangeLead();
   if (fit) {
@@ -282,13 +287,16 @@ markersData.forEach(m => {
  
  
  
+function hiddenByProgress(data) {
+  return hideCollected && data.collected && !window.QuickMark?.retain(data);
+}
 function isMarkerShown(data, item, zoom = map.getZoom()) {
   if (!availableOnMap(data)) return false;
   if (data.range && rangeLead(data)!==data) return false;
   if (indoorOpen) return false;                                          
   if (data.indoor) return false;                                         
-  if (hideCollected && data.collected) return false;                     
-  if (!isRegionVisible(regionOf(data))) return false;                    
+  if (hiddenByProgress(data)) return false;
+  if (!isRegionVisible(regionOf(data))) return false;
   if (item.minZoom !== undefined && zoom < item.minZoom) return false;   
   return true;
 }
@@ -304,7 +312,7 @@ const DUP_OFFSETS = [[0, 0], [16, 11], [-16, 11], [0, -16], [16, -11], [-16, -11
 function buildMarkers() {
   const posSeen = new Map();
   rumorGroups.clear();
-  for (const m of markersData) if (m.range) {
+  for (const m of markersData) if (m.range && !m.catalog) {
     const key=m.range.join(',');
     if (!rumorGroups.has(key)) rumorGroups.set(key,[]);
     rumorGroups.get(key).push(m);
@@ -317,7 +325,8 @@ function buildMarkers() {
         const key = data.range ? data.id : data.pos.join(',');
         const nth = posSeen.get(key) || 0;
         posSeen.set(key, nth + 1);
-        const off = DUP_OFFSETS[nth] || DUP_OFFSETS[DUP_OFFSETS.length - 1];
+         
+        const off = data.id === 'PG0402' ? [36, 0] : (DUP_OFFSETS[nth] || DUP_OFFSETS[DUP_OFFSETS.length - 1]);
         const marker = L.marker(data.pos, {
           itemId: item.id,
           icon: createIcon(item.icon, item.color, item.markerSize, off),
@@ -344,6 +353,7 @@ function buildMarkers() {
         marker.on('mouseover', () => showHoverCard(data,item,marker));
         marker.on('mouseout remove',hideHoverCard);
         marker.on('click', ({originalEvent}) => {
+          if (window.QuickMark?.press(data)) return;
           if (originalEvent?.detail > 0) spawnRefinedSparks(originalEvent.clientX, originalEvent.clientY, 0.9);
           openDetailPanel(data, item);
         });
@@ -460,6 +470,7 @@ function createIcon(iconUrl, color, size, offset) {
 
  
 function applyMarkerVisibility() {
+  bookCatalog.syncSafeLayer();
   const z = map.getZoom();
   markerRecords.forEach(rec => {
     const shown = isMarkerShown(rec.data, rec.item, z);
@@ -485,9 +496,8 @@ function applyGroupVisibility() {
     cat.items.forEach(item => {
       const g = markerGroups[item.id];
       if (!g) return;
-      const vis = item.visible;
        
-      const show = vis && (item.minZoom === undefined || z >= item.minZoom);
+      const show = item.visible && (item.minZoom === undefined || z >= item.minZoom);
       if (show && !map.hasLayer(g)) g.addTo(map);
       if (!show && map.hasLayer(g)) map.removeLayer(g);
     });
@@ -526,13 +536,16 @@ function updateVisibleCount() {
   const z = map.getZoom();
   let shown = 0;
   markerRecords.forEach(rec => {
-    if (!rec.item.visible) return;
+    if (!map.hasLayer(rec.group)) return;
     if (isMarkerShown(rec.data, rec.item, z)) shown++;
   });
   if (!indoorOpen) updateVisibleBadge(shown);    
 }
 
-map.on('zoomend', renderMarkers);
+ 
+map.on('zoomend', () => {
+  if (!indoorOpen) renderMarkers();
+});
 
  
  
@@ -577,7 +590,8 @@ if (btnPickCoord) {
 
 map.on('click', (e) => {
   if (!pickingCoord) return;
-  const coord = e.latlng.lat.toFixed(1) + ', ' + e.latlng.lng.toFixed(1);
+   
+  const coord = e.latlng.lng.toFixed(1) + ', ' + e.latlng.lat.toFixed(1);
   copyToClipboard(coord).then(
     () => showToast(T('ui.copied') + ' · ' + coord),
     () => showToast(T('ui.copyFailed') + ' · ' + coord)
@@ -594,6 +608,7 @@ document.addEventListener('keydown', e => {
     ['#musicPanel:not([hidden])', () => byId('musicClose').click()],
     ['.lightbox.active', closeLightbox], ['.settings-panel.active', closeSettings], ['.detail-panel.active', closeDetailPanel],
     ['body.picking-floor', () => IndoorMap.endPick()], ['body.picking-coord', () => setPicking(false)],
+    ['body.field-quick', () => QuickMark.exit()],
     ['#routeMenu[open]', el => { el.open=false; el.querySelector('summary').focus(); }],
     ['.search-results.active', el => el.classList.remove('active')], ['.region-dd-panel.open', el => el.classList.remove('open')],
     ['.leaflet-popup', () => map.closePopup(), () => {
@@ -661,27 +676,6 @@ function assignRegions() {
     if (typeof m.region === 'string' && m.region.trim()) m.region = m.region.trim();
     else m.region = parseRegionFromName(m.name);
   });
-
-   
-  const known = new Set(regions.map(r => r.name));
-  const unknown = new Map();
-  markersData.forEach(m => {
-    if (!m.indoor && !known.has(m.region)) unknown.set(m.region, (unknown.get(m.region) || 0) + 1);
-  });
-  if (unknown.size) {
-    console.warn('[区域] 以下名称不在已知区域列表内，请检查点位命名或补 region 字段：',
-      Object.fromEntries(unknown));
-  }
-
-   
-   
-  const dirty = markersData.filter(m => m.name.includes('--'));
-  if (dirty.length) {
-    console.warn(`[区域] ${dirty.length} 条点位名称含有连续连字符，请改为单个「-」：`,
-      [...new Set(dirty.slice(0, 10).map(m => m.name))]);
-  }
-
-  return unknown;
 }
 
  
@@ -742,30 +736,19 @@ function renderRegionDropdown() {
   if (ddTab === 'indoor') {
     const scenes = (window.INDOOR && window.INDOOR.scenes) || [];
     const rows = scenes.map(sc => {
-       
       const nf = sc.floors.length;
       const meta = nf + ' ' + T(nf === 1 ? 'ui.indoorFloorOne' : 'ui.indoorFloors');
-      const scName = (window.IndoorMap && IndoorMap.displayName) ? IndoorMap.displayName(sc.id) : sc.name;
       return '<button type="button" class="in-row" data-scene="' + sc.id + '">' +
-        '<span class="in-ic">⌂</span><span class="in-name">' + scName + '</span>' +
+        '<span class="in-ic">⌂</span><span class="in-name">' + SilverMap.escapeHTML(LRegion(sc.name)) + '</span>' +
         '<span class="in-meta">' + meta + '</span><span class="in-go">›</span></button>';
     }).join('');
     panel.innerHTML = tabBar + (rows || '<div class="rd-empty">' + T('ui.indoorEmpty') + '</div>');
   } else {
-    const stats = {};
-    let totalOutdoor = 0, totalCollected = 0;
-    markersData.forEach(m => {
-      if (m.indoor) return;                      
-      const r = regionOf(m);
-      if (!stats[r]) stats[r] = { total: 0, collected: 0 };
-      stats[r].total++;
-      totalOutdoor++;
-      if (m.collected) { stats[r].collected++; totalCollected++; }
-    });
-    const masterPct = totalOutdoor > 0 ? Math.min(100, (totalCollected / totalOutdoor) * 100) : 0;
+    const { stats, total, totalCollected } = regionProgressStats();
+    const masterPct = total > 0 ? Math.min(100, (totalCollected / total) * 100) : 0;
     const rows = [`<div class="region-row master" data-region="__all__" title="${T('ui.regionToggleAll')}">
       <span class="region-dot"></span><span class="region-row-name">${T('ui.allRegions')}</span>
-      <span class="region-row-count">${totalCollected}/${totalOutdoor}</span>
+      <span class="region-row-count">${totalCollected}/${total}</span>
       <span class="region-row-bar" aria-hidden="true"><i style="width:${masterPct.toFixed(1)}%"></i></span></div>`];
     Object.keys(stats).sort((a, b) => stats[b].total - stats[a].total).forEach(name => {
       const visible = isRegionVisible(name);
@@ -778,9 +761,10 @@ function renderRegionDropdown() {
         : '';
       const regionKey = L10n.regionKey(name);
       const photo = regionKey ? `<img class="region-bg-photo" src="./assets/districts/${regionKey.slice(7)}.webp" alt="">` : '';
+      const subtitle = `<span class="region-row-en" lang="en">${SilverMap.escapeHTML(I18N.en[regionKey] || '')}</span>`;
       rows.push(`<div class="region-row scenic${visible ? '' : ' off'}${done ? ' done' : ''}" data-region="${SilverMap.escapeHTML(name)}" title="${visible ? T('ui.regionHide') : T('ui.regionShow')}">
         ${photo}<span class="region-bg-scrim" aria-hidden="true"></span><span class="region-dot"></span>
-        <span class="region-row-titles"><span class="region-row-name">${SilverMap.escapeHTML(LRegion(name))}</span><span class="region-row-en" lang="en">${SilverMap.escapeHTML(I18N.en[regionKey] || '')}</span></span>
+        <span class="region-row-titles"><span class="region-row-name">${SilverMap.escapeHTML(LRegion(name))}</span>${subtitle}</span>
         <span class="region-row-right"><span class="region-row-count">${st.collected}/${st.total}</span>${locBtn}</span>
         <span class="region-row-bar" aria-hidden="true"><i style="width:${pct.toFixed(1)}%"></i></span></div>`);
     });
@@ -1208,6 +1192,7 @@ function loadItemVisibility() {
   let saved = null;
   try { saved = JSON.parse(storage.get(itemVisibilityKey(), 'null')); } catch (e) {}
   const items = saved && saved.items ? saved.items : (saved || {});
+  bookCatalog.inheritVisibility(items);
   const expanded = saved && saved.expanded ? saved.expanded : null;
   questMenu.expanded = expanded?.quest ?? true;
   categories.forEach(cat => {
@@ -1295,6 +1280,7 @@ renderRegionDropdown();
   const raw = new URLSearchParams(location.search).get('show');
   if (!raw) return;
   const ids = raw.split(',').map(v => v.trim()).filter(Boolean);
+  if (ids.includes('gather_paper') || ids.includes('gather_notice')) ids.push('catalog_book','catalog_scraps');
   if (!ids.length) return;
   categories.forEach(c => c.items.forEach(it => { if (ids.includes(it.id)) it.visible = true; }));
   renderMarkers();

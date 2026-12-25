@@ -67,6 +67,16 @@ See the Mulan PSL v1 for more details.
 
   const CHANGELOG = [
     {
+      v: '1.0.3',
+      date: '2026-12-25',
+      items: [
+        'ui.changeQuickMark', 'ui.changeCollectibleMap',
+        'ui.changeQuestScenes', 'ui.changeFineChestHints',
+        'ui.changeRegionTotals', 'ui.changeSurfacePins',
+        'ui.changeTextSize', 'ui.changePlatformTracks',
+      ],
+    },
+    {
       v: '1.0.2',
       date: '2026-12-18',
       items: ['ui.changeChallenges', 'ui.changeErrands', 'ui.changePhotos', 'ui.changeMusicSelection', 'ui.changeFree'],
@@ -413,7 +423,9 @@ See the Mulan PSL v1 for more details.
           CHANGELOG.map(c =>
             '<div class="about-rel"><div class="about-ver"><b>v' + c.v + '</b><span>' + c.date + '</span></div>' +
             '<ul>' + c.items.map(t => '<li>' + T(t) + '</li>').join('') + '</ul></div>').join('') +
-        '<p class="about-credit">' + T('ui.credit') + '</p></div>' +
+        '<p class="about-credit">' + T('ui.credit') + '</p>' +
+        '<p class="about-credit">' + T('ui.creditShort') + ' · ' +
+          '<a class="about-source" style="color:var(--ink-primary);text-underline-offset:.2em" href="' + CHANNELS.find(c => c.id === 'github').url + '" target="_blank" rel="noopener noreferrer">' + T('free.link') + '</a></p></div>' +
         '<div class="about-foot">' +
           '<button type="button" class="ob-btn ghost about-replay">' + T('ui.replayIntro') + '</button>' +
           '<button type="button" class="ob-btn ghost about-chan" ' + (channelsFor(currentLang()).length ? '' : 'hidden') + '>' + T('ui.officialChan') + '</button>' +

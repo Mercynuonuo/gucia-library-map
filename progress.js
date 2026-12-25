@@ -13,6 +13,53 @@ function progressMarkers() {
   return markerArchive;
 }
 
+ 
+let saveRows;
+function saveRecords() {
+  if (saveRows) return saveRows;
+  const rows = progressMarkers().slice();
+  const active = new Set(rows.map(m=>m.id));
+  const ranges = [
+    ['CN05',2,5], ['CN05',7,40],
+    ['GM05',1,2], ['GM05',12,18], ['GM05',24,58]
+  ];
+  for (const [prefix, first, last] of ranges) {
+    for (let n=first; n<=last; n++) {
+      const id = prefix + String(n).padStart(2,'0');
+      if (!active.has(id)) rows.push({id, collected:false, saveOnly:true});
+    }
+  }
+  for (const id of ['DZ0202','HR0202']) {
+    if (!active.has(id)) rows.push({id, collected:false, saveOnly:true});
+  }
+  saveRows = rows;
+  return rows;
+}
+
+function countsForExploration(marker) {
+  return marker.categoryId !== 'gather';
+}
+
+ 
+const indoorRegions = new Map((window.INDOOR?.scenes || []).map(scene => [scene.id, scene.region]));
+
+function regionProgressStats() {
+  const stats = Object.create(null);
+  let total = 0, totalCollected = 0;
+  for (const marker of markersData) {
+    const scene = marker.indoor?.s;
+    const name = scene ? indoorRegions.get(scene) || regionOf(marker).split('·')[0] : regionOf(marker);
+    const row = stats[name] ??= { total: 0, collected: 0 };
+    if (!countsForExploration(marker)) continue;
+    const done = marker.collected ? 1 : 0;
+    row.total++;
+    row.collected += done;
+    total++;
+    totalCollected += done;
+  }
+  return { stats, total, totalCollected };
+}
+
 const HISTORY_KEY = 'sp_progress_history_region_v1';
 const VERSION_KEY = 'sp_progress_version_region_v1';
 const REMINDER_KEY = 'sp_backup_reminder_at';
@@ -96,17 +143,17 @@ function renderHistory() {
   }
 }
 function collectedIds() {
-  return progressMarkers().filter(m=>m.collected).map(m=>m.id);
+  return saveRecords().filter(m=>m.collected).map(m=>m.id);
 }
 function editedNotes() {
   const notes = {};
-  for (const m of progressMarkers()) {
+  for (const m of saveRecords()) {
     if ((m.note||'')!==originalNotes.get(m.id)) notes[m.id]=m.note||'';
   }
   return notes;
 }
 function initSaveProtection() {
-  for (const m of progressMarkers()) originalNotes.set(m.id,m.note||'');
+  for (const m of saveRecords()) originalNotes.set(m.id,m.note||'');
   const previous = storage.get(VERSION_KEY);
   const raw = storage.get(STORAGE_KEY_PROGRESS);
   const rawNotes = storage.get(STORAGE_KEY_NOTES);
@@ -154,8 +201,12 @@ function initSaveProtection() {
   renderHistory();
 }
 
-const savedPointAliases = new Map([
+const mergedPointIds = new Map([
   ['RR0103', 'RR0102'],
+  ['EG0901', 'EG0902']
+]);
+const savedPointAliases = new Map([
+  ...mergedPointIds,
   ['NT1201', 'PP1202'],
   ['NT1202', 'PP1203']
 ]);
@@ -166,7 +217,7 @@ function migratePointKeys(values, isProgress = false) {
   for (const [oldId, id] of savedPointAliases) {
     if (values[oldId] === undefined) continue;
      
-    if (values[id] === undefined || (isProgress && oldId === 'RR0103' && values[oldId] === true)) {
+    if (values[id] === undefined || (isProgress && mergedPointIds.has(oldId) && values[oldId] === true)) {
       values[id] = values[oldId];
     }
     delete values[oldId];
@@ -180,11 +231,11 @@ function loadProgress() {
     const progress = JSON.parse(saved);  
     if (Array.isArray(progress)) {
       const ids = new Set(progress.map(savedPointId));
-      progressMarkers().forEach(m => { m.collected = ids.has(m.id); });
+      saveRecords().forEach(m => { m.collected = ids.has(m.id); });
       return;
     }
     migratePointKeys(progress, true);
-    progressMarkers().forEach(m => {
+    saveRecords().forEach(m => {
       if (progress[m.id] !== undefined) {
         m.collected = progress[m.id];
       }
@@ -202,10 +253,13 @@ function saveProgress() {
 
 function exportProgress() {
   const progress = { __idScheme: POINT_ID_SCHEME };
-  progressMarkers().forEach(m => progress[m.id] = m.collected);
    
   const notes = {};
-  progressMarkers().forEach(m => { if (m.note) notes[m.id] = m.note; });
+  for (const m of saveRecords()) {
+    if (m.saveOnly && !m.collected && !m.note) continue;
+    progress[m.id] = m.collected;
+    if (m.note) notes[m.id] = m.note;
+  }
   if (Object.keys(notes).length) progress.__notes = notes;
   const blob = new Blob([JSON.stringify(progress, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -220,7 +274,7 @@ function exportProgress() {
 function resetProgress() {
   if (!confirm(T('ui.confirmReset'))) return;
   if (!snapshot('reset') && !confirm(T('save.noBackup'))) return;
-  progressMarkers().forEach(m => m.collected = false);
+  saveRecords().forEach(m => m.collected = false);
   if (noticeKind==='remind') showSaveNotice('');
   saveProgress();
   renderMarkers();
@@ -236,7 +290,7 @@ function loadNotes() {
   try {
     const saved = JSON.parse(storage.get(STORAGE_KEY_NOTES, '{}'));
     migratePointKeys(saved);
-    progressMarkers().forEach(m => {
+    saveRecords().forEach(m => {
       if (typeof saved[m.id] === 'string') m.note = saved[m.id];
     });
   } catch (e) {}
@@ -245,7 +299,7 @@ function loadNotes() {
 function validateProgressFile(saved) {
   const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
   if (!object(saved) || saved.__idScheme !== POINT_ID_SCHEME) throw Error('incompatible point numbering');
-  const ids = new Set(progressMarkers().map(m => m.id));
+  const ids = new Set(saveRecords().map(m => m.id));
   const skipped = new Set();
   function known(id) {
     if (ids.has(id)) return true;
@@ -276,7 +330,7 @@ function validateProgressFile(saved) {
 
 function applySavedState(state,reason) {
   if (!snapshot(reason) && !confirm(T('save.noBackup'))) return;
-  for (const m of progressMarkers()) {
+  for (const m of saveRecords()) {
     if (Object.prototype.hasOwnProperty.call(state.progress,m.id)) m.collected=state.progress[m.id];
     if (reason==='restore') m.note=originalNotes.get(m.id);
     if (state.notes && Object.prototype.hasOwnProperty.call(state.notes,m.id)) m.note=state.notes[m.id];
@@ -298,7 +352,7 @@ function restoreSnapshot(row) {
   const file=Object.create(null);
   file.__idScheme=POINT_ID_SCHEME;
   file.__notes=row.notes;
-  for (const m of progressMarkers()) file[m.id]=false;
+  for (const m of saveRecords()) file[m.id]=false;
   for (const id of row.ids) {
     if (typeof id!=='string' || !/^[A-Z]+\d{4}$/.test(id)) return alert(T('ui.alertImportBad'));
     file[savedPointId(id)]=true;

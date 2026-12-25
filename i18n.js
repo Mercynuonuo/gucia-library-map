@@ -118,6 +118,10 @@ See the Mulan PSL v1 for more details.
       if (!has(tk)) tk = zhMap.title[data.title];
       return tk ? t(tk) : data.title;
     }
+     
+    if ((data.itemId==='catalog_book' || data.itemId==='catalog_scraps') && data.rewards?.[0]?.name) {
+      return rewardLabel(data.rewards[0].name);
+    }
     var raw = data.name || '';
     var p = raw.lastIndexOf('-');
     if (p < 0) return has('item.' + data.itemId) ? t('item.' + data.itemId) : raw;
